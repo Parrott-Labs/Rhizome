@@ -5,7 +5,7 @@ use crate::models::{
     ActivityEntry, BrokenProject, Client, ContactMoment, Project, ProjectStatus, Stats,
 };
 use crate::storage::Storage;
-use chrono::{Local, Datelike, NaiveDate};
+use chrono::{Datelike, Local, NaiveDate};
 
 pub struct Store<'a> {
     storage: &'a Storage,
@@ -114,7 +114,11 @@ impl<'a> Store<'a> {
 
     // ── Stats ─────────────────────────────────────────────────────────────────
 
-    pub fn compute_stats(clients: &[Client], projects: &[Project], activities: &[ActivityEntry]) -> Stats {
+    pub fn compute_stats(
+        clients: &[Client],
+        projects: &[Project],
+        activities: &[ActivityEntry],
+    ) -> Stats {
         let total_clients = clients.len();
         let active_projects = projects
             .iter()
@@ -134,9 +138,10 @@ impl<'a> Store<'a> {
         let hours_this_week: f64 = activities
             .iter()
             .filter(|activity| {
-                activity.hours.is_some() && NaiveDate::parse_from_str(&activity.at[..10], "%Y-%m-%d")
-                .map(|d| d.iso_week() == today.iso_week() && d.year() == today.year())
-                .unwrap_or(false)
+                activity.hours.is_some()
+                    && NaiveDate::parse_from_str(&activity.at[..10], "%Y-%m-%d")
+                        .map(|d| d.iso_week() == today.iso_week() && d.year() == today.year())
+                        .unwrap_or(false)
             })
             .map(|activity| activity.hours.unwrap_or(0.0))
             .sum();

@@ -23,17 +23,6 @@ pub fn bold_fg(c: Color) -> Style {
     Style::default().fg(c).add_modifier(Modifier::BOLD)
 }
 
-/// Heartbeat pulse: interpolate BRAND ↔ dim-brand over a 2.4 s sine cycle.
-/// Call with app.tick_count (120 ms ticks → 20 ticks per cycle).
-pub fn heartbeat_color(tick: u64) -> Color {
-    let phase = (tick as f64 / 20.0) * 2.0 * std::f64::consts::PI;
-    let opacity = phase.sin().mul_add(0.325, 0.675); // range 0.35..1.0
-    let r = (93.0 * opacity) as u8;
-    let g = (202.0 * opacity) as u8;
-    let b = (165.0 * opacity) as u8;
-    Color::Rgb(r, g, b)
-}
-
 pub fn status_color(status: &str) -> Color {
     match status {
         "running" => BLUE,

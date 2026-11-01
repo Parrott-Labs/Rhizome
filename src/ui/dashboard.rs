@@ -6,7 +6,7 @@ use ratatui::{
     widgets::{List, ListItem, Paragraph},
 };
 
-use chrono::{Local, Datelike, NaiveDate};
+use chrono::{Datelike, Local, NaiveDate};
 use std::collections::HashMap;
 
 use crate::app::App;
@@ -251,7 +251,8 @@ fn render_week_hours_bars(frame: &mut Frame, app: &App, area: Rect) {
                 .map(|d| d.iso_week() == today.iso_week() && d.year() == today.year())
                 .unwrap_or(false)
     }) {
-        let name = app.clients
+        let name = app
+            .clients
             .iter()
             .find(|client| Some(&client.id) == entry.client_id.as_ref())
             .map(|client| client.name.clone())
@@ -260,10 +261,7 @@ fn render_week_hours_bars(frame: &mut Frame, app: &App, area: Rect) {
     }
 
     let mut client_hours_vec: Vec<(String, f64)> = client_hours.into_iter().collect();
-    client_hours_vec.sort_by(|a, b| {
-        b.1.partial_cmp(&a.1).unwrap()
-            .then_with(|| a.0.cmp(&b.0))
-    });
+    client_hours_vec.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap().then_with(|| a.0.cmp(&b.0)));
 
     let max_h = client_hours_vec.first().map(|(_, h)| *h).unwrap_or(1.0);
     let bar_w = area.width as usize;
@@ -285,22 +283,22 @@ fn render_month_hours_bars(frame: &mut Frame, app: &App, area: Rect) {
 
     let mut client_hours: HashMap<String, f64> = HashMap::new();
 
-    for entry in app.activity
+    for entry in app
+        .activity
         .iter()
-        .filter(|entry| entry.hours.is_some() && &entry.at[..7] == this_month) {
-            let name = app.clients
-                .iter()
-                .find(|client| Some(&client.id) == entry.client_id.as_ref())
-                .map(|client| client.name.clone())
-                .unwrap_or_default();
-            *client_hours.entry(name).or_insert(0.0) += entry.hours.unwrap_or(0.0);
-        }
+        .filter(|entry| entry.hours.is_some() && &entry.at[..7] == this_month)
+    {
+        let name = app
+            .clients
+            .iter()
+            .find(|client| Some(&client.id) == entry.client_id.as_ref())
+            .map(|client| client.name.clone())
+            .unwrap_or_default();
+        *client_hours.entry(name).or_insert(0.0) += entry.hours.unwrap_or(0.0);
+    }
 
     let mut client_hours_vec: Vec<(String, f64)> = client_hours.into_iter().collect();
-    client_hours_vec.sort_by(|a, b| {
-        b.1.partial_cmp(&a.1).unwrap()
-            .then_with(|| a.0.cmp(&b.0))
-    });
+    client_hours_vec.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap().then_with(|| a.0.cmp(&b.0)));
 
     let max_h = client_hours_vec.first().map(|(_, h)| *h).unwrap_or(1.0);
     let bar_w = area.width as usize;

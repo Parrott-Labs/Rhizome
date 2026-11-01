@@ -707,7 +707,11 @@ impl App {
                         let created =
                             NaiveDate::parse_from_str(&c.created_at[..10], "%Y-%m-%d").ok()?;
                         let d = (today - created).num_days();
-                        if d >= STALE_AFTER_DAYS { Some((c, d)) } else { None }
+                        if d >= STALE_AFTER_DAYS {
+                            Some((c, d))
+                        } else {
+                            None
+                        }
                     }
                     _ => None,
                 }

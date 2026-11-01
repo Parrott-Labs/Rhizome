@@ -49,7 +49,6 @@ pub fn progress_bar_line(
     ])
 }
 
-
 // ── Boot logo styling ─────────────────────────────────────────────────────────
 
 pub fn style_logo_line(line: &str) -> Line<'static> {

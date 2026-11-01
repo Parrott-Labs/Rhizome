@@ -412,10 +412,7 @@ fn render_contact_list_view(
                 Line::from(vec![
                     edge,
                     Span::raw(" "),
-                    Span::styled(
-                        dmy(&c.date),
-                        if sel { bold_fg(ACCENT) } else { fg(SUBTLE) },
-                    ),
+                    Span::styled(dmy(&c.date), if sel { bold_fg(ACCENT) } else { fg(SUBTLE) }),
                     Span::raw("   "),
                     Span::styled(c.kind_symbol().to_string(), fg(c.kind_color())),
                     Span::raw(" "),
@@ -430,10 +427,7 @@ fn render_contact_list_view(
                         Span::raw(" ")
                     },
                     Span::raw(" "),
-                    Span::styled(
-                        dmy(&c.date),
-                        if sel { bold_fg(ACCENT) } else { fg(SUBTLE) },
-                    ),
+                    Span::styled(dmy(&c.date), if sel { bold_fg(ACCENT) } else { fg(SUBTLE) }),
                     Span::raw("   "),
                     Span::styled(c.kind_symbol().to_string(), fg(c.kind_color())),
                     Span::raw(" "),
