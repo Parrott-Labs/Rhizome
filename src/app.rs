@@ -9,6 +9,9 @@ use crate::storage::Storage;
 use crate::store::Store;
 use crate::utils::{non_empty, parse_hours_from_message, step_list};
 
+/// Days without a contact log before a client shows up in the dashboard follow-up warning.
+const STALE_AFTER_DAYS: i64 = 30;
+
 // ── Enums ─────────────────────────────────────────────────────────────────────
 
 #[derive(Debug, Clone, PartialEq)]
@@ -585,7 +588,6 @@ impl App {
             .map(|last| (today - last).num_days())
     }
 
-    /// Clients with no contact in the last 7 days (or never contacted and older than 7 days).
     pub fn init_search(&mut self) {
         self.search_results.clear();
         self.search_list.select(None);
@@ -691,6 +693,7 @@ impl App {
         }
     }
 
+    /// Clients with no contact in the last `STALE_AFTER_DAYS` days (or never contacted and older than that).
     pub fn stale_clients(&self) -> Vec<(&Client, i64)> {
         use chrono::{Local, NaiveDate};
         let today = Local::now().date_naive();
@@ -698,13 +701,13 @@ impl App {
             .iter()
             .filter_map(|c| {
                 match self.days_since_contact(&c.id) {
-                    Some(d) if d >= 7 => Some((c, d)),
+                    Some(d) if d >= STALE_AFTER_DAYS => Some((c, d)),
                     None => {
                         // Never contacted — use created_at as baseline
                         let created =
                             NaiveDate::parse_from_str(&c.created_at[..10], "%Y-%m-%d").ok()?;
                         let d = (today - created).num_days();
-                        if d >= 7 { Some((c, d)) } else { None }
+                        if d >= STALE_AFTER_DAYS { Some((c, d)) } else { None }
                     }
                     _ => None,
                 }
