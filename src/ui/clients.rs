@@ -9,7 +9,7 @@ use ratatui::{
 use crate::app::{App, Mode, NewClientForm, NewContactForm};
 use crate::models::{CONTACT_KINDS, Client, ContactMoment};
 use crate::theme::*;
-use crate::ui::widgets::{col, relative_time};
+use crate::ui::widgets::col;
 use crate::utils::dmy;
 
 pub fn render_clients(frame: &mut Frame, app: &App, area: Rect) {
@@ -70,7 +70,6 @@ fn render_client_list(frame: &mut Frame, app: &App, area: Rect) {
                 format!("{:<12}", "LAST CONTACT"),
                 Style::default().fg(SUBTLE).add_modifier(Modifier::DIM),
             ),
-            Span::styled("●", Style::default().fg(SUBTLE).add_modifier(Modifier::DIM)),
         ])),
         layout[0],
     );
@@ -80,7 +79,9 @@ fn render_client_list(frame: &mut Frame, app: &App, area: Rect) {
         .clients
         .iter()
         .enumerate()
-        .map(|(i, c)| client_list_item(i, c, i == sel, &app.projects))
+        .map(|(i, c)| {
+            client_list_item(i, c, i == sel, &app.projects, app.days_since_contact(&c.id))
+        })
         .collect();
     let mut state = app.client_list.clone();
 
@@ -95,6 +96,7 @@ fn client_list_item(
     c: &Client,
     selected: bool,
     all_projects: &[crate::models::Project],
+    days_since_contact: Option<i64>,
 ) -> ListItem<'static> {
     let edge = if selected {
         Span::styled("│", fg(BRAND))
@@ -106,7 +108,12 @@ fn client_list_item(
     let bg = if selected { SELECTED_BG } else { BG };
 
     let proj_count = all_projects.iter().filter(|p| p.client_id == c.id).count();
-    let last_contact = relative_time(&c.updated_at);
+    let last_contact = match days_since_contact {
+        None => "—".to_string(),
+        Some(0) => "today".to_string(),
+        Some(1) => "yesterday".to_string(),
+        Some(d) => format!("{d}d"),
+    };
     let city = c.city.as_deref().unwrap_or("");
 
     let line = Line::from(vec![
@@ -116,7 +123,6 @@ fn client_list_item(
         Span::styled(col(city, 16), fg(SUBTLE)),
         Span::styled(format!("{:<5}", proj_count), fg(SUBTLE)),
         Span::styled(format!("{:<12}", last_contact), fg(SUBTLE)),
-        Span::styled("●".to_string(), fg(c.health_color())),
     ]);
 
     ListItem::new(line).style(Style::default().bg(bg))

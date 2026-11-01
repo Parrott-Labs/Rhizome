@@ -110,9 +110,6 @@ fn default_active() -> String {
 }
 
 impl Client {
-    pub fn health_color(&self) -> ratatui::style::Color {
-        crate::theme::status_color(&self.status)
-    }
     pub fn location_str(&self) -> String {
         match (&self.city, &self.country) {
             (Some(c), Some(co)) => format!("{} · {}", c, co),
