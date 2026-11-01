@@ -434,7 +434,7 @@ fn render_next_up(frame: &mut Frame, app: &App, area: Rect) {
         for ms in &project.milestones {
             if !ms.is_done() {
                 let label = format!("{} · {}", project.name, ms.title);
-                let due = ms.due_at.as_deref().unwrap_or("").to_string();
+                let due = crate::utils::dmy(ms.due_at.as_deref().unwrap_or(""));
                 upcoming.push((label, due));
                 if upcoming.len() >= 4 {
                     break;

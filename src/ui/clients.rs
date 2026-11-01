@@ -10,6 +10,7 @@ use crate::app::{App, Mode, NewClientForm, NewContactForm};
 use crate::models::{CONTACT_KINDS, Client, ContactMoment};
 use crate::theme::*;
 use crate::ui::widgets::{col, relative_time};
+use crate::utils::dmy;
 
 pub fn render_clients(frame: &mut Frame, app: &App, area: Rect) {
     let cols = Layout::default()
@@ -164,13 +165,13 @@ fn render_client_detail(
 
     // Meta line
     let acct = client.acct_code.as_deref().unwrap_or("—");
-    let since = &client.created_at[..7]; // "YYYY-MM"
+    let since = format!("{}-{}", &client.created_at[5..7], &client.created_at[..4]); // "MM-YYYY"
     frame.render_widget(
         Paragraph::new(Line::from(vec![
             Span::styled("acct ".to_string(), fg(SUBTLE)),
             Span::styled(acct.to_string(), fg(CYAN)),
             Span::styled(" · since ".to_string(), fg(MUTED)),
-            Span::styled(since.to_string(), fg(SUBTLE)),
+            Span::styled(since, fg(SUBTLE)),
         ])),
         layout[2],
     );
@@ -266,7 +267,7 @@ fn render_contacts(frame: &mut Frame, contacts: &[&ContactMoment], area: Rect) {
         .take(area.height as usize)
         .map(|c| {
             Line::from(vec![
-                Span::styled(c.date.clone(), fg(SUBTLE)),
+                Span::styled(dmy(&c.date), fg(SUBTLE)),
                 Span::raw("   "),
                 Span::styled(c.kind_symbol().to_string(), fg(c.kind_color())),
                 Span::raw(" "),
@@ -406,7 +407,7 @@ fn render_contact_list_view(
                     edge,
                     Span::raw(" "),
                     Span::styled(
-                        c.date.clone(),
+                        dmy(&c.date),
                         if sel { bold_fg(ACCENT) } else { fg(SUBTLE) },
                     ),
                     Span::raw("   "),
@@ -424,7 +425,7 @@ fn render_contact_list_view(
                     },
                     Span::raw(" "),
                     Span::styled(
-                        c.date.clone(),
+                        dmy(&c.date),
                         if sel { bold_fg(ACCENT) } else { fg(SUBTLE) },
                     ),
                     Span::raw("   "),

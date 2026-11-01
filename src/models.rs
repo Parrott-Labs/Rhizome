@@ -184,9 +184,9 @@ impl Project {
                 if let Ok(due) = NaiveDate::parse_from_str(d, "%Y-%m-%d") {
                     let days = (due - today).num_days();
                     if days < 0 {
-                        format!("{} · {}d ago", d, -days)
+                        format!("{} · {}d ago", crate::utils::dmy(d), -days)
                     } else {
-                        format!("{} · {}d", d, days)
+                        format!("{} · {}d", crate::utils::dmy(d), days)
                     }
                 } else {
                     d.clone()
@@ -238,7 +238,7 @@ impl Milestone {
         }
     }
     pub fn due_display(&self) -> String {
-        self.due_at.as_deref().unwrap_or("").to_string()
+        crate::utils::dmy(self.due_at.as_deref().unwrap_or(""))
     }
 }
 
