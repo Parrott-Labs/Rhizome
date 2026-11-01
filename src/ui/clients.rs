@@ -53,7 +53,7 @@ fn render_client_list(frame: &mut Frame, app: &App, area: Rect) {
     // Header row
     frame.render_widget(
         Paragraph::new(Line::from(vec![
-            Span::styled("   # ", fg(MUTED)),
+            Span::styled("  # ", fg(MUTED)), // edge (1) + "{:2} " (3), matches client_list_item
             Span::styled(
                 format!("{:<22}", "NAME"),
                 Style::default().fg(SUBTLE).add_modifier(Modifier::DIM),

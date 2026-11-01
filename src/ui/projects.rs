@@ -90,7 +90,7 @@ fn render_project_list(frame: &mut Frame, app: &App, area: Rect) {
     // Header
     frame.render_widget(
         Paragraph::new(Line::from(vec![
-            Span::styled("   # ", fg(MUTED)),
+            Span::styled("  # ", fg(MUTED)), // edge (1) + "{:2} " (3), matches project_list_item
             Span::styled(
                 format!("{:<16}", "PROJECT"),
                 Style::default().fg(SUBTLE).add_modifier(Modifier::DIM),
@@ -106,10 +106,6 @@ fn render_project_list(frame: &mut Frame, app: &App, area: Rect) {
             ),
             Span::styled(
                 format!("{:>7}", "HOURS"),
-                Style::default().fg(SUBTLE).add_modifier(Modifier::DIM),
-            ),
-            Span::styled(
-                " PULSE",
                 Style::default().fg(SUBTLE).add_modifier(Modifier::DIM),
             ),
         ])),
@@ -142,7 +138,6 @@ fn project_list_item(idx: usize, p: &Project, selected: bool) -> ListItem<'stati
     let bg = if selected { SELECTED_BG } else { BG };
 
     let client = p.client_name.as_deref().unwrap_or("?");
-    let spark = p.sparkline_str();
 
     let line = Line::from(vec![
         edge,
@@ -153,8 +148,6 @@ fn project_list_item(idx: usize, p: &Project, selected: bool) -> ListItem<'stati
         Span::styled("● ".to_string(), fg(p.status_color())),
         Span::styled(format!("{:<10}", p.status), fg(p.status_color())),
         Span::styled(format!("{:>6.1}h", p.spent_hours), fg(SUBTLE)),
-        Span::raw(" "),
-        Span::styled(spark, fg(BRAND)),
     ]);
 
     ListItem::new(line).style(Style::default().bg(bg))
