@@ -682,7 +682,7 @@ fn render_edit_hours_popup(
     );
 }
 
-fn tail_chars(s: &str, n: usize) -> String {
+pub(super) fn tail_chars(s: &str, n: usize) -> String {
     let chars: Vec<char> = s.chars().collect();
     if chars.len() <= n {
         chars.into_iter().collect()
@@ -691,7 +691,7 @@ fn tail_chars(s: &str, n: usize) -> String {
     }
 }
 
-fn client_ghost(typed: &str, clients: &[Client]) -> String {
+pub(super) fn client_ghost(typed: &str, clients: &[Client]) -> String {
     if typed.is_empty() {
         return String::new();
     }

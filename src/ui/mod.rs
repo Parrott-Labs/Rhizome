@@ -12,6 +12,7 @@ use crate::theme::*;
 mod boot;
 mod clients;
 mod dashboard;
+mod kanban;
 mod projects;
 mod widgets;
 
@@ -97,6 +98,7 @@ fn render_topbar(frame: &mut Frame, app: &App, area: Rect) {
     title_spans.extend(tab(View::Dashboard, "dashboard", "1"));
     title_spans.extend(tab(View::Clients, "clients", "2"));
     title_spans.extend(tab(View::Projects, "projects", "3"));
+    title_spans.extend(tab(View::Kanban, "kanban", "4"));
 
     frame.render_widget(
         Paragraph::new(Line::from(title_spans)).style(Style::default().bg(SURFACE)),
@@ -127,6 +129,7 @@ fn render_crumbs(frame: &mut Frame, app: &App, area: Rect) {
         View::Dashboard => "dashboard",
         View::Clients => "clients",
         View::Projects => "projects",
+        View::Kanban => "kanban",
     };
 
     let cols = Layout::default()
@@ -179,6 +182,7 @@ fn render_content(frame: &mut Frame, app: &App, area: Rect) {
         View::Dashboard => dashboard::render_dashboard(frame, app, area),
         View::Clients => clients::render_clients(frame, app, area),
         View::Projects => projects::render_projects(frame, app, area),
+        View::Kanban => kanban::render_kanban(frame, app, area),
     }
 }
 
@@ -228,6 +232,16 @@ fn normal_hints(app: &App) -> Line<'static> {
             ("q", "quit"),
         ],
         (View::Projects, Focus::Right) => &[("/", "search"), ("q", "quit")],
+        (View::Kanban, _) => &[
+            ("h l", "lane"),
+            ("j k", "move"),
+            ("H L", "shift card"),
+            ("v", "view"),
+            ("n", "new"),
+            ("e", "edit"),
+            ("d", "delete"),
+            ("q", "quit"),
+        ],
     };
 
     let mut spans: Vec<Span<'static>> = Vec::new();
@@ -542,6 +556,9 @@ fn render_cmdbar(frame: &mut Frame, app: &App, area: Rect) {
         Mode::NewProject(_) => ("── NEW PROJECT ──", GREEN),
         Mode::NewContact(f) if f.edit_id.is_some() => ("── EDIT CONTACT ──", CYAN),
         Mode::NewContact(_) => ("── NEW CONTACT ──", CYAN),
+        Mode::NewCard(f) if f.edit_id.is_some() => ("── EDIT CARD ──", CYAN),
+        Mode::NewCard(_) => ("── NEW CARD ──", GREEN),
+        Mode::ViewCard => ("── CARD ──", BRAND),
         Mode::ViewContacts => ("── CONTACTS ──", BRAND),
         Mode::AddHours { .. } => ("── ADD HOURS ──", GREEN),
         Mode::ViewHours { .. } => ("── HOURS LOG ──", BRAND),
@@ -614,14 +631,22 @@ fn render_cmdbar(frame: &mut Frame, app: &App, area: Rect) {
             Span::styled("Esc", Style::default().fg(ACCENT).bg(BORDER)),
             Span::styled(" cancel", fg(SUBTLE)),
         ]),
-        Mode::NewClient(_) | Mode::NewProject(_) | Mode::NewContact(_) => Line::from(vec![
-            Span::styled("Tab", Style::default().fg(ACCENT).bg(BORDER)),
-            Span::styled(" next field  ", fg(SUBTLE)),
-            Span::styled("Ctrl+s", Style::default().fg(ACCENT).bg(BORDER)),
-            Span::styled(" save  ", fg(SUBTLE)),
+        Mode::ViewCard => Line::from(vec![
+            Span::styled("e", Style::default().fg(ACCENT).bg(BORDER)),
+            Span::styled(" edit  ", fg(SUBTLE)),
             Span::styled("Esc", Style::default().fg(ACCENT).bg(BORDER)),
-            Span::styled(" cancel", fg(SUBTLE)),
+            Span::styled(" close", fg(SUBTLE)),
         ]),
+        Mode::NewClient(_) | Mode::NewProject(_) | Mode::NewContact(_) | Mode::NewCard(_) => {
+            Line::from(vec![
+                Span::styled("Tab", Style::default().fg(ACCENT).bg(BORDER)),
+                Span::styled(" next field  ", fg(SUBTLE)),
+                Span::styled("Ctrl+s", Style::default().fg(ACCENT).bg(BORDER)),
+                Span::styled(" save  ", fg(SUBTLE)),
+                Span::styled("Esc", Style::default().fg(ACCENT).bg(BORDER)),
+                Span::styled(" cancel", fg(SUBTLE)),
+            ])
+        }
         Mode::ConfirmDelete { name, warning, .. } => {
             let mut spans = vec![
                 Span::styled("delete ".to_string(), fg(AMBER)),

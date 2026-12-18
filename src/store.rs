@@ -2,7 +2,7 @@ use std::io;
 use std::path::Path;
 
 use crate::models::{
-    ActivityEntry, BrokenProject, Client, ContactMoment, Project, ProjectStatus, Stats, Timer,
+    ActivityEntry, BrokenProject, Card, Client, ContactMoment, Project, ProjectStatus, Stats, Timer,
 };
 use crate::storage::Storage;
 use chrono::{Datelike, Local, NaiveDate};
@@ -126,6 +126,25 @@ impl<'a> Store<'a> {
         let text = toml::to_string_pretty(timer)
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
         crate::storage::atomic_write(&self.storage.timer_file(), text.as_bytes())
+    }
+
+    // ── Cards ──────────────────────────────────────────────────────────────
+
+    pub fn load_cards(&self) -> io::Result<Vec<Card>> {
+        let mut cards: Vec<Card> = load_toml_dir(&self.storage.cards_dir())?;
+        cards.sort_by(|a, b| a.created_at.cmp(&b.created_at));
+        Ok(cards)
+    }
+
+    pub fn save_card(&self, card: &Card) -> io::Result<()> {
+        let path = self.storage.cards_dir().join(format!("{}.toml", card.id));
+        let text = toml::to_string_pretty(card)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        crate::storage::atomic_write(&path, text.as_bytes())
+    }
+
+    pub fn delete_card(&self, id: &str) -> io::Result<()> {
+        std::fs::remove_file(self.storage.cards_dir().join(format!("{}.toml", id)))
     }
 
     // ── Stats ─────────────────────────────────────────────────────────────────
