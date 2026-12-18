@@ -28,7 +28,7 @@ impl Storage {
     }
 
     fn init(&self) -> io::Result<()> {
-        for sub in ["clients", "projects", "activity", "contacts"] {
+        for sub in ["clients", "projects", "activity", "contacts", "cards"] {
             fs::create_dir_all(self.data_dir.join(sub))?;
         }
         fs::create_dir_all(&self.config_dir)?;
@@ -47,6 +47,12 @@ impl Storage {
     }
     pub fn contacts_dir(&self) -> PathBuf {
         self.data_dir.join("contacts")
+    }
+    pub fn cards_dir(&self) -> PathBuf {
+        self.data_dir.join("cards")
+    }
+    pub fn timer_file(&self) -> PathBuf {
+        self.data_dir.join("timer.toml")
     }
     pub fn config_file(&self) -> PathBuf {
         self.config_dir.join("config.toml")

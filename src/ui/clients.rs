@@ -9,7 +9,8 @@ use ratatui::{
 use crate::app::{App, Mode, NewClientForm, NewContactForm};
 use crate::models::{CONTACT_KINDS, Client, ContactMoment};
 use crate::theme::*;
-use crate::ui::widgets::{col, relative_time};
+use crate::ui::widgets::col;
+use crate::utils::dmy;
 
 pub fn render_clients(frame: &mut Frame, app: &App, area: Rect) {
     let cols = Layout::default()
@@ -52,7 +53,7 @@ fn render_client_list(frame: &mut Frame, app: &App, area: Rect) {
     // Header row
     frame.render_widget(
         Paragraph::new(Line::from(vec![
-            Span::styled("   # ", fg(MUTED)),
+            Span::styled("  # ", fg(MUTED)), // edge (1) + "{:2} " (3), matches client_list_item
             Span::styled(
                 format!("{:<22}", "NAME"),
                 Style::default().fg(SUBTLE).add_modifier(Modifier::DIM),
@@ -69,7 +70,6 @@ fn render_client_list(frame: &mut Frame, app: &App, area: Rect) {
                 format!("{:<12}", "LAST CONTACT"),
                 Style::default().fg(SUBTLE).add_modifier(Modifier::DIM),
             ),
-            Span::styled("●", Style::default().fg(SUBTLE).add_modifier(Modifier::DIM)),
         ])),
         layout[0],
     );
@@ -79,7 +79,9 @@ fn render_client_list(frame: &mut Frame, app: &App, area: Rect) {
         .clients
         .iter()
         .enumerate()
-        .map(|(i, c)| client_list_item(i, c, i == sel, &app.projects))
+        .map(|(i, c)| {
+            client_list_item(i, c, i == sel, &app.projects, app.days_since_contact(&c.id))
+        })
         .collect();
     let mut state = app.client_list.clone();
 
@@ -94,6 +96,7 @@ fn client_list_item(
     c: &Client,
     selected: bool,
     all_projects: &[crate::models::Project],
+    days_since_contact: Option<i64>,
 ) -> ListItem<'static> {
     let edge = if selected {
         Span::styled("│", fg(BRAND))
@@ -105,7 +108,12 @@ fn client_list_item(
     let bg = if selected { SELECTED_BG } else { BG };
 
     let proj_count = all_projects.iter().filter(|p| p.client_id == c.id).count();
-    let last_contact = relative_time(&c.updated_at);
+    let last_contact = match days_since_contact {
+        None => "—".to_string(),
+        Some(0) => "today".to_string(),
+        Some(1) => "yesterday".to_string(),
+        Some(d) => format!("{d}d"),
+    };
     let city = c.city.as_deref().unwrap_or("");
 
     let line = Line::from(vec![
@@ -115,7 +123,6 @@ fn client_list_item(
         Span::styled(col(city, 16), fg(SUBTLE)),
         Span::styled(format!("{:<5}", proj_count), fg(SUBTLE)),
         Span::styled(format!("{:<12}", last_contact), fg(SUBTLE)),
-        Span::styled("●".to_string(), fg(c.health_color())),
     ]);
 
     ListItem::new(line).style(Style::default().bg(bg))
@@ -164,13 +171,13 @@ fn render_client_detail(
 
     // Meta line
     let acct = client.acct_code.as_deref().unwrap_or("—");
-    let since = &client.created_at[..7]; // "YYYY-MM"
+    let since = format!("{}-{}", &client.created_at[5..7], &client.created_at[..4]); // "MM-YYYY"
     frame.render_widget(
         Paragraph::new(Line::from(vec![
             Span::styled("acct ".to_string(), fg(SUBTLE)),
             Span::styled(acct.to_string(), fg(CYAN)),
             Span::styled(" · since ".to_string(), fg(MUTED)),
-            Span::styled(since.to_string(), fg(SUBTLE)),
+            Span::styled(since, fg(SUBTLE)),
         ])),
         layout[2],
     );
@@ -266,7 +273,7 @@ fn render_contacts(frame: &mut Frame, contacts: &[&ContactMoment], area: Rect) {
         .take(area.height as usize)
         .map(|c| {
             Line::from(vec![
-                Span::styled(c.date.clone(), fg(SUBTLE)),
+                Span::styled(dmy(&c.date), fg(SUBTLE)),
                 Span::raw("   "),
                 Span::styled(c.kind_symbol().to_string(), fg(c.kind_color())),
                 Span::raw(" "),
@@ -405,10 +412,7 @@ fn render_contact_list_view(
                 Line::from(vec![
                     edge,
                     Span::raw(" "),
-                    Span::styled(
-                        c.date.clone(),
-                        if sel { bold_fg(ACCENT) } else { fg(SUBTLE) },
-                    ),
+                    Span::styled(dmy(&c.date), if sel { bold_fg(ACCENT) } else { fg(SUBTLE) }),
                     Span::raw("   "),
                     Span::styled(c.kind_symbol().to_string(), fg(c.kind_color())),
                     Span::raw(" "),
@@ -423,10 +427,7 @@ fn render_contact_list_view(
                         Span::raw(" ")
                     },
                     Span::raw(" "),
-                    Span::styled(
-                        c.date.clone(),
-                        if sel { bold_fg(ACCENT) } else { fg(SUBTLE) },
-                    ),
+                    Span::styled(dmy(&c.date), if sel { bold_fg(ACCENT) } else { fg(SUBTLE) }),
                     Span::raw("   "),
                     Span::styled(c.kind_symbol().to_string(), fg(c.kind_color())),
                     Span::raw(" "),

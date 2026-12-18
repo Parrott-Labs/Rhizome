@@ -2,10 +2,10 @@ use std::io;
 use std::path::Path;
 
 use crate::models::{
-    ActivityEntry, BrokenProject, Client, ContactMoment, Project, ProjectStatus, Stats,
+    ActivityEntry, BrokenProject, Card, Client, ContactMoment, Project, ProjectStatus, Stats, Timer,
 };
 use crate::storage::Storage;
-use chrono::{Local, Datelike, NaiveDate};
+use chrono::{Datelike, Local, NaiveDate};
 
 pub struct Store<'a> {
     storage: &'a Storage,
@@ -112,9 +112,48 @@ impl<'a> Store<'a> {
         crate::storage::atomic_write(&path, text.as_bytes())
     }
 
+    // ── Timer ──────────────────────────────────────────────────────────────
+
+    pub fn load_timer(&self) -> Timer {
+        // Missing or unreadable file means no timer running.
+        std::fs::read_to_string(self.storage.timer_file())
+            .ok()
+            .and_then(|t| toml::from_str(&t).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn save_timer(&self, timer: &Timer) -> io::Result<()> {
+        let text = toml::to_string_pretty(timer)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        crate::storage::atomic_write(&self.storage.timer_file(), text.as_bytes())
+    }
+
+    // ── Cards ──────────────────────────────────────────────────────────────
+
+    pub fn load_cards(&self) -> io::Result<Vec<Card>> {
+        let mut cards: Vec<Card> = load_toml_dir(&self.storage.cards_dir())?;
+        cards.sort_by(|a, b| a.created_at.cmp(&b.created_at));
+        Ok(cards)
+    }
+
+    pub fn save_card(&self, card: &Card) -> io::Result<()> {
+        let path = self.storage.cards_dir().join(format!("{}.toml", card.id));
+        let text = toml::to_string_pretty(card)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        crate::storage::atomic_write(&path, text.as_bytes())
+    }
+
+    pub fn delete_card(&self, id: &str) -> io::Result<()> {
+        std::fs::remove_file(self.storage.cards_dir().join(format!("{}.toml", id)))
+    }
+
     // ── Stats ─────────────────────────────────────────────────────────────────
 
-    pub fn compute_stats(clients: &[Client], projects: &[Project], activities: &[ActivityEntry]) -> Stats {
+    pub fn compute_stats(
+        clients: &[Client],
+        projects: &[Project],
+        activities: &[ActivityEntry],
+    ) -> Stats {
         let total_clients = clients.len();
         let active_projects = projects
             .iter()
@@ -134,9 +173,10 @@ impl<'a> Store<'a> {
         let hours_this_week: f64 = activities
             .iter()
             .filter(|activity| {
-                activity.hours.is_some() && NaiveDate::parse_from_str(&activity.at[..10], "%Y-%m-%d")
-                .map(|d| d.iso_week() == today.iso_week() && d.year() == today.year())
-                .unwrap_or(false)
+                activity.hours.is_some()
+                    && NaiveDate::parse_from_str(&activity.at[..10], "%Y-%m-%d")
+                        .map(|d| d.iso_week() == today.iso_week() && d.year() == today.year())
+                        .unwrap_or(false)
             })
             .map(|activity| activity.hours.unwrap_or(0.0))
             .sum();

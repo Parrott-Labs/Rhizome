@@ -4,7 +4,6 @@ use ratatui::{
 };
 
 use crate::theme::*;
-use chrono::{DateTime, Utc};
 
 /// Truncate `s` to at most `n` chars, then pad with spaces to exactly `n`.
 pub fn col(s: &str, n: usize) -> String {
@@ -13,22 +12,6 @@ pub fn col(s: &str, n: usize) -> String {
         out.push(' ');
     }
     out
-}
-
-// ── Status pill: ● running ────────────────────────────────────────────────────
-
-pub fn status_pill(status: &str) -> Vec<Span<'static>> {
-    let color = status_color(status);
-    vec![
-        Span::styled("● ".to_string(), Style::default().fg(color)),
-        Span::styled(status.to_string(), Style::default().fg(color)),
-    ]
-}
-
-// ── Sparkline: 8 chars from ` ▁▂▃▄▅▆▇█` ─────────────────────────────────────
-
-pub fn sparkline_span(data_str: &str) -> Span<'static> {
-    Span::styled(data_str.to_string(), Style::default().fg(BRAND))
 }
 
 // ── Progress bar line ─────────────────────────────────────────────────────────
@@ -66,15 +49,6 @@ pub fn progress_bar_line(
     ])
 }
 
-// ── Key hint pair: <key> label ────────────────────────────────────────────────
-
-pub fn key_hint<'a>(key: &str, label: &str) -> Vec<Span<'a>> {
-    vec![
-        Span::styled(key.to_string(), Style::default().fg(ACCENT).bg(BORDER)),
-        Span::styled(format!(" {}", label), fg(SUBTLE)),
-    ]
-}
-
 // ── Boot logo styling ─────────────────────────────────────────────────────────
 
 pub fn style_logo_line(line: &str) -> Line<'static> {
@@ -91,21 +65,4 @@ pub fn style_logo_line(line: &str) -> Line<'static> {
         spans.push(Span::styled(ch.to_string(), style));
     }
     Line::from(spans)
-}
-
-// ── Relative time display ────────────────────────────────────────────────────
-
-pub fn relative_time(iso: &str) -> String {
-    let Ok(dt) = iso.parse::<DateTime<Utc>>() else {
-        return iso.to_string();
-    };
-    let now = Utc::now();
-    let secs = (now - dt).num_seconds();
-    match secs {
-        s if s < 60 => format!("{s}s"),
-        s if s < 3600 => format!("{}min", s / 60),
-        s if s < 86400 => format!("{}h", s / 3600),
-        s if s < 172800 => "yesterday".into(),
-        s => format!("{}d", s / 86400),
-    }
 }

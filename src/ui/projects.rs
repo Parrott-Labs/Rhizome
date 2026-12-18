@@ -12,7 +12,7 @@ use crate::app::{App, Mode, NewProjectForm};
 use crate::models::{ActivityEntry, Client, Milestone, Project};
 use crate::theme::*;
 use crate::ui::widgets::{col, progress_bar_line};
-use crate::utils::parse_hours_from_message;
+use crate::utils::{dmy, parse_hours_from_message};
 
 pub fn render_projects(frame: &mut Frame, app: &App, area: Rect) {
     let cols = Layout::default()
@@ -90,7 +90,7 @@ fn render_project_list(frame: &mut Frame, app: &App, area: Rect) {
     // Header
     frame.render_widget(
         Paragraph::new(Line::from(vec![
-            Span::styled("   # ", fg(MUTED)),
+            Span::styled("  # ", fg(MUTED)), // edge (1) + "{:2} " (3), matches project_list_item
             Span::styled(
                 format!("{:<16}", "PROJECT"),
                 Style::default().fg(SUBTLE).add_modifier(Modifier::DIM),
@@ -108,10 +108,6 @@ fn render_project_list(frame: &mut Frame, app: &App, area: Rect) {
                 format!("{:>7}", "HOURS"),
                 Style::default().fg(SUBTLE).add_modifier(Modifier::DIM),
             ),
-            Span::styled(
-                " PULSE",
-                Style::default().fg(SUBTLE).add_modifier(Modifier::DIM),
-            ),
         ])),
         layout[0],
     );
@@ -121,7 +117,7 @@ fn render_project_list(frame: &mut Frame, app: &App, area: Rect) {
         .projects
         .iter()
         .enumerate()
-        .map(|(i, p)| project_list_item(i, p, i == sel))
+        .map(|(i, p)| project_list_item(i, p, i == sel, app.timer.running() == Some(&p.id)))
         .collect();
     let mut state = app.project_list.clone();
 
@@ -131,7 +127,7 @@ fn render_project_list(frame: &mut Frame, app: &App, area: Rect) {
     frame.render_stateful_widget(list, layout[1], &mut state);
 }
 
-fn project_list_item(idx: usize, p: &Project, selected: bool) -> ListItem<'static> {
+fn project_list_item(idx: usize, p: &Project, selected: bool, timing: bool) -> ListItem<'static> {
     let edge = if selected {
         Span::styled("│", fg(BRAND))
     } else {
@@ -142,7 +138,6 @@ fn project_list_item(idx: usize, p: &Project, selected: bool) -> ListItem<'stati
     let bg = if selected { SELECTED_BG } else { BG };
 
     let client = p.client_name.as_deref().unwrap_or("?");
-    let spark = p.sparkline_str();
 
     let line = Line::from(vec![
         edge,
@@ -153,8 +148,7 @@ fn project_list_item(idx: usize, p: &Project, selected: bool) -> ListItem<'stati
         Span::styled("● ".to_string(), fg(p.status_color())),
         Span::styled(format!("{:<10}", p.status), fg(p.status_color())),
         Span::styled(format!("{:>6.1}h", p.spent_hours), fg(SUBTLE)),
-        Span::raw(" "),
-        Span::styled(spark, fg(BRAND)),
+        Span::styled(if timing { " ●" } else { "" }, fg(GREEN)),
     ]);
 
     ListItem::new(line).style(Style::default().bg(bg))
@@ -205,12 +199,12 @@ fn render_project_detail(frame: &mut Frame, p: &Project, area: Rect) {
 
     // Meta line
     let client_name = p.client_name.as_deref().unwrap_or("?");
-    let started = &p.created_at[..10];
+    let started = dmy(&p.created_at);
     frame.render_widget(
         Paragraph::new(Line::from(vec![
             Span::styled(client_name.to_string(), fg(TEXT)),
             Span::styled(" · started ".to_string(), fg(MUTED)),
-            Span::styled(started.to_string(), fg(SUBTLE)),
+            Span::styled(started, fg(SUBTLE)),
             Span::styled(" · ".to_string(), fg(MUTED)),
             Span::styled("● ".to_string(), fg(p.status_color())),
             Span::styled(p.status.to_string(), fg(p.status_color())),
@@ -570,7 +564,7 @@ fn render_hours_list(
             let h = e
                 .hours
                 .unwrap_or_else(|| parse_hours_from_message(&e.message).unwrap_or(0.0));
-            let date = if e.at.len() >= 10 { &e.at[..10] } else { &e.at };
+            let date = dmy(&e.at);
             let bg = if selected { SELECTED_BG } else { BG };
 
             let line = Line::from(vec![
@@ -688,7 +682,7 @@ fn render_edit_hours_popup(
     );
 }
 
-fn tail_chars(s: &str, n: usize) -> String {
+pub(super) fn tail_chars(s: &str, n: usize) -> String {
     let chars: Vec<char> = s.chars().collect();
     if chars.len() <= n {
         chars.into_iter().collect()
@@ -697,7 +691,7 @@ fn tail_chars(s: &str, n: usize) -> String {
     }
 }
 
-fn client_ghost(typed: &str, clients: &[Client]) -> String {
+pub(super) fn client_ghost(typed: &str, clients: &[Client]) -> String {
     if typed.is_empty() {
         return String::new();
     }
@@ -705,7 +699,7 @@ fn client_ghost(typed: &str, clients: &[Client]) -> String {
     clients
         .iter()
         .find(|c| c.name.to_lowercase().starts_with(&lower))
-        .map(|c| c.name[typed.len()..].to_string())
+        .map(|c| c.name.chars().skip(typed.chars().count()).collect())
         .unwrap_or_default()
 }
 
