@@ -171,6 +171,43 @@ fn handle_normal(key: KeyEvent, app: &mut App) {
             }
         }
 
+        // Timer: stop if running (prefilled hours prompt), else start on the
+        // selected project (Projects view) or the last timed one (elsewhere),
+        // falling back to the Projects view when there is none.
+        KeyCode::Char('t') => match app.stop_timer() {
+            Ok(Some((project_id, hours))) => {
+                // The hours prompt renders in the Projects view, on the selected row.
+                if let Some(i) = app.projects.iter().position(|p| p.id == project_id) {
+                    app.switch_view(View::Projects);
+                    app.project_list.select(Some(i));
+                    app.mode = Mode::AddHours {
+                        project_id,
+                        input: hours.map(|h| h.to_string()).unwrap_or_default(),
+                        error: None,
+                    };
+                    app.focus = Focus::Right;
+                }
+            }
+            Ok(None) => {
+                let id = if app.active_view == View::Projects {
+                    app.selected_project().map(|p| p.id.clone())
+                } else {
+                    app.timer
+                        .last_project_id
+                        .clone()
+                        .filter(|id| app.projects.iter().any(|p| &p.id == id))
+                };
+                match id {
+                    Some(id) => {
+                        let _ = app.start_timer(&id);
+                    }
+                    // Nothing to resume yet: go pick a project.
+                    None => app.switch_view(View::Projects),
+                }
+            }
+            Err(_) => {}
+        },
+
         // Open hours log for selected project
         KeyCode::Char('l') if app.active_view == View::Projects => {
             if let Some(project) = app.selected_project() {

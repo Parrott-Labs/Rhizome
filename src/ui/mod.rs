@@ -140,6 +140,12 @@ fn render_crumbs(frame: &mut Frame, app: &App, area: Rect) {
             Span::styled("home", fg(SUBTLE)),
             Span::styled(" / ", fg(MUTED)),
             Span::styled(section.to_string(), fg(TEXT)),
+            Span::styled(
+                app.timer_label()
+                    .map(|t| format!("   ● {t}"))
+                    .unwrap_or_default(),
+                fg(GREEN),
+            ),
         ])),
         cols[0],
     );
@@ -185,6 +191,7 @@ fn normal_hints(app: &App) -> Line<'static> {
         (View::Dashboard, _) => &[
             ("j k", "move"),
             ("1 2 3", "nav"),
+            ("t", "timer"),
             ("g g", "top"),
             ("G", "bottom"),
             ("/", "search"),
@@ -213,6 +220,7 @@ fn normal_hints(app: &App) -> Line<'static> {
             ("n", "new"),
             ("e", "edit"),
             ("l", "log"),
+            ("t", "timer"),
             ("d", "delete"),
             ("g g", "top"),
             ("G", "bottom"),

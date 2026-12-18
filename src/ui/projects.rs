@@ -117,7 +117,7 @@ fn render_project_list(frame: &mut Frame, app: &App, area: Rect) {
         .projects
         .iter()
         .enumerate()
-        .map(|(i, p)| project_list_item(i, p, i == sel))
+        .map(|(i, p)| project_list_item(i, p, i == sel, app.timer.running() == Some(&p.id)))
         .collect();
     let mut state = app.project_list.clone();
 
@@ -127,7 +127,7 @@ fn render_project_list(frame: &mut Frame, app: &App, area: Rect) {
     frame.render_stateful_widget(list, layout[1], &mut state);
 }
 
-fn project_list_item(idx: usize, p: &Project, selected: bool) -> ListItem<'static> {
+fn project_list_item(idx: usize, p: &Project, selected: bool, timing: bool) -> ListItem<'static> {
     let edge = if selected {
         Span::styled("│", fg(BRAND))
     } else {
@@ -148,6 +148,7 @@ fn project_list_item(idx: usize, p: &Project, selected: bool) -> ListItem<'stati
         Span::styled("● ".to_string(), fg(p.status_color())),
         Span::styled(format!("{:<10}", p.status), fg(p.status_color())),
         Span::styled(format!("{:>6.1}h", p.spent_hours), fg(SUBTLE)),
+        Span::styled(if timing { " ●" } else { "" }, fg(GREEN)),
     ]);
 
     ListItem::new(line).style(Style::default().bg(bg))
@@ -698,7 +699,7 @@ fn client_ghost(typed: &str, clients: &[Client]) -> String {
     clients
         .iter()
         .find(|c| c.name.to_lowercase().starts_with(&lower))
-        .map(|c| c.name[typed.len()..].to_string())
+        .map(|c| c.name.chars().skip(typed.chars().count()).collect())
         .unwrap_or_default()
 }
 

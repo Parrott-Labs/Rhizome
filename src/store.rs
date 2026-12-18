@@ -2,7 +2,7 @@ use std::io;
 use std::path::Path;
 
 use crate::models::{
-    ActivityEntry, BrokenProject, Client, ContactMoment, Project, ProjectStatus, Stats,
+    ActivityEntry, BrokenProject, Client, ContactMoment, Project, ProjectStatus, Stats, Timer,
 };
 use crate::storage::Storage;
 use chrono::{Datelike, Local, NaiveDate};
@@ -110,6 +110,22 @@ impl<'a> Store<'a> {
         let text = toml::to_string_pretty(entry)
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
         crate::storage::atomic_write(&path, text.as_bytes())
+    }
+
+    // ── Timer ──────────────────────────────────────────────────────────────
+
+    pub fn load_timer(&self) -> Timer {
+        // Missing or unreadable file means no timer running.
+        std::fs::read_to_string(self.storage.timer_file())
+            .ok()
+            .and_then(|t| toml::from_str(&t).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn save_timer(&self, timer: &Timer) -> io::Result<()> {
+        let text = toml::to_string_pretty(timer)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        crate::storage::atomic_write(&self.storage.timer_file(), text.as_bytes())
     }
 
     // ── Stats ─────────────────────────────────────────────────────────────────

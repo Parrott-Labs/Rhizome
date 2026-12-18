@@ -241,6 +241,7 @@ pub struct App {
     pub contacts: Vec<ContactMoment>,
     pub stats: Stats,
     pub broken_projects: Vec<BrokenProject>,
+    pub timer: crate::models::Timer,
 
     // List selection state
     pub client_list: ListState,
@@ -289,6 +290,7 @@ impl App {
         let contacts = store.load_contacts()?;
         let stats = Store::compute_stats(&clients, &projects, &activity);
         let broken_projects = store.load_broken_projects()?;
+        let timer = store.load_timer();
 
         let boot_lines = vec![
             (
@@ -356,6 +358,7 @@ impl App {
             contacts,
             stats,
             broken_projects,
+            timer,
             client_list,
             project_list,
             dashboard_list,
@@ -945,6 +948,47 @@ impl App {
         self.activity = store.load_activity()?;
         self.stats = Store::compute_stats(&self.clients, &self.projects, &self.activity);
         Ok(())
+    }
+
+    pub fn start_timer(&mut self, project_id: &str) -> std::io::Result<()> {
+        let now = chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string();
+        self.timer.project_id = Some(project_id.to_string());
+        self.timer.started_at = Some(now);
+        self.timer.last_project_id = Some(project_id.to_string());
+        Store::new(&self.storage).save_timer(&self.timer)
+    }
+
+    /// Stops the timer; returns the project and elapsed hours (None if unreadable).
+    pub fn stop_timer(&mut self) -> std::io::Result<Option<(String, Option<f64>)>> {
+        let Some(project_id) = self.timer.running().map(str::to_string) else {
+            return Ok(None);
+        };
+        let hours = self
+            .timer
+            .elapsed_secs(chrono::Utc::now())
+            .map(|s| (s as f64 / 36.0).round() / 100.0);
+        self.timer.project_id = None;
+        self.timer.started_at = None;
+        Store::new(&self.storage).save_timer(&self.timer)?;
+        Ok(Some((project_id, hours)))
+    }
+
+    /// "HH:MM · project" for the running timer.
+    pub fn timer_label(&self) -> Option<String> {
+        let id = self.timer.running()?;
+        let secs = self.timer.elapsed_secs(chrono::Utc::now()).unwrap_or(0);
+        let name = self
+            .projects
+            .iter()
+            .find(|p| p.id == id)
+            .map(|p| p.name.as_str())
+            .unwrap_or("?");
+        Some(format!(
+            "{:02}:{:02} · {}",
+            secs / 3600,
+            secs / 60 % 60,
+            name
+        ))
     }
 
     pub fn project_hours(&self, project_id: &str) -> Vec<&crate::models::ActivityEntry> {

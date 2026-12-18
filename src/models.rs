@@ -318,3 +318,48 @@ pub struct Stats {
     pub hours_this_week: f64,
     pub clients_this_quarter: usize,
 }
+
+/// Running timer, persisted so it survives quitting the TUI.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Timer {
+    #[serde(default)]
+    pub project_id: Option<String>,
+    #[serde(default)]
+    pub started_at: Option<String>,
+    #[serde(default)]
+    pub last_project_id: Option<String>,
+}
+
+impl Timer {
+    pub fn running(&self) -> Option<&str> {
+        self.started_at.as_ref().and(self.project_id.as_deref())
+    }
+    pub fn elapsed_secs(&self, now: chrono::DateTime<chrono::Utc>) -> Option<i64> {
+        let start = chrono::DateTime::parse_from_rfc3339(self.started_at.as_deref()?).ok()?;
+        let secs = (now - start.with_timezone(&chrono::Utc)).num_seconds();
+        (secs >= 0).then_some(secs)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn timer_elapsed() {
+        let mut t = Timer {
+            project_id: Some("p".into()),
+            started_at: Some("2026-12-16T09:00:00Z".into()),
+            last_project_id: None,
+        };
+        let now = chrono::DateTime::parse_from_rfc3339("2026-12-16T10:45:00Z")
+            .unwrap()
+            .with_timezone(&chrono::Utc);
+        assert_eq!(t.running(), Some("p"));
+        assert_eq!(t.elapsed_secs(now), Some(6300));
+        t.started_at = Some("2026-12-16T11:00:00Z".into()); // clock jumped back
+        assert_eq!(t.elapsed_secs(now), None);
+        t.started_at = None;
+        assert_eq!(t.running(), None);
+    }
+}

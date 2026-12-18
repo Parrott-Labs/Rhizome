@@ -48,6 +48,9 @@ impl Storage {
     pub fn contacts_dir(&self) -> PathBuf {
         self.data_dir.join("contacts")
     }
+    pub fn timer_file(&self) -> PathBuf {
+        self.data_dir.join("timer.toml")
+    }
     pub fn config_file(&self) -> PathBuf {
         self.config_dir.join("config.toml")
     }
