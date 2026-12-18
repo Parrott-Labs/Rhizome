@@ -4,7 +4,6 @@ use ratatui::{
 };
 
 use crate::theme::*;
-use chrono::{DateTime, Utc};
 
 /// Truncate `s` to at most `n` chars, then pad with spaces to exactly `n`.
 pub fn col(s: &str, n: usize) -> String {
@@ -50,7 +49,6 @@ pub fn progress_bar_line(
     ])
 }
 
-
 // ── Boot logo styling ─────────────────────────────────────────────────────────
 
 pub fn style_logo_line(line: &str) -> Line<'static> {
@@ -67,21 +65,4 @@ pub fn style_logo_line(line: &str) -> Line<'static> {
         spans.push(Span::styled(ch.to_string(), style));
     }
     Line::from(spans)
-}
-
-// ── Relative time display ────────────────────────────────────────────────────
-
-pub fn relative_time(iso: &str) -> String {
-    let Ok(dt) = iso.parse::<DateTime<Utc>>() else {
-        return iso.to_string();
-    };
-    let now = Utc::now();
-    let secs = (now - dt).num_seconds();
-    match secs {
-        s if s < 60 => format!("{s}s"),
-        s if s < 3600 => format!("{}min", s / 60),
-        s if s < 86400 => format!("{}h", s / 3600),
-        s if s < 172800 => "yesterday".into(),
-        s => format!("{}d", s / 86400),
-    }
 }

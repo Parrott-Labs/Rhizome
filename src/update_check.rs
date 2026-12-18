@@ -112,7 +112,7 @@ pub fn spawn_check() -> std::sync::mpsc::Receiver<String> {
             }
         }
     });
-    return rx;
+    rx
 }
 
 #[cfg(test)]

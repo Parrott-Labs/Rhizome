@@ -12,7 +12,7 @@ use crate::app::{App, Mode, NewProjectForm};
 use crate::models::{ActivityEntry, Client, Milestone, Project};
 use crate::theme::*;
 use crate::ui::widgets::{col, progress_bar_line};
-use crate::utils::parse_hours_from_message;
+use crate::utils::{dmy, parse_hours_from_message};
 
 pub fn render_projects(frame: &mut Frame, app: &App, area: Rect) {
     let cols = Layout::default()
@@ -90,7 +90,7 @@ fn render_project_list(frame: &mut Frame, app: &App, area: Rect) {
     // Header
     frame.render_widget(
         Paragraph::new(Line::from(vec![
-            Span::styled("   # ", fg(MUTED)),
+            Span::styled("  # ", fg(MUTED)), // edge (1) + "{:2} " (3), matches project_list_item
             Span::styled(
                 format!("{:<16}", "PROJECT"),
                 Style::default().fg(SUBTLE).add_modifier(Modifier::DIM),
@@ -106,10 +106,6 @@ fn render_project_list(frame: &mut Frame, app: &App, area: Rect) {
             ),
             Span::styled(
                 format!("{:>7}", "HOURS"),
-                Style::default().fg(SUBTLE).add_modifier(Modifier::DIM),
-            ),
-            Span::styled(
-                " PULSE",
                 Style::default().fg(SUBTLE).add_modifier(Modifier::DIM),
             ),
         ])),
@@ -142,7 +138,6 @@ fn project_list_item(idx: usize, p: &Project, selected: bool) -> ListItem<'stati
     let bg = if selected { SELECTED_BG } else { BG };
 
     let client = p.client_name.as_deref().unwrap_or("?");
-    let spark = p.sparkline_str();
 
     let line = Line::from(vec![
         edge,
@@ -153,8 +148,6 @@ fn project_list_item(idx: usize, p: &Project, selected: bool) -> ListItem<'stati
         Span::styled("● ".to_string(), fg(p.status_color())),
         Span::styled(format!("{:<10}", p.status), fg(p.status_color())),
         Span::styled(format!("{:>6.1}h", p.spent_hours), fg(SUBTLE)),
-        Span::raw(" "),
-        Span::styled(spark, fg(BRAND)),
     ]);
 
     ListItem::new(line).style(Style::default().bg(bg))
@@ -205,12 +198,12 @@ fn render_project_detail(frame: &mut Frame, p: &Project, area: Rect) {
 
     // Meta line
     let client_name = p.client_name.as_deref().unwrap_or("?");
-    let started = &p.created_at[..10];
+    let started = dmy(&p.created_at);
     frame.render_widget(
         Paragraph::new(Line::from(vec![
             Span::styled(client_name.to_string(), fg(TEXT)),
             Span::styled(" · started ".to_string(), fg(MUTED)),
-            Span::styled(started.to_string(), fg(SUBTLE)),
+            Span::styled(started, fg(SUBTLE)),
             Span::styled(" · ".to_string(), fg(MUTED)),
             Span::styled("● ".to_string(), fg(p.status_color())),
             Span::styled(p.status.to_string(), fg(p.status_color())),
@@ -570,7 +563,7 @@ fn render_hours_list(
             let h = e
                 .hours
                 .unwrap_or_else(|| parse_hours_from_message(&e.message).unwrap_or(0.0));
-            let date = if e.at.len() >= 10 { &e.at[..10] } else { &e.at };
+            let date = dmy(&e.at);
             let bg = if selected { SELECTED_BG } else { BG };
 
             let line = Line::from(vec![

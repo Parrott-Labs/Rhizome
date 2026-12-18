@@ -34,7 +34,7 @@ impl ProjectStatus {
 
 impl fmt::Display for ProjectStatus {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
+        f.pad(self.as_str()) // pad, not write_str, so `{:<10}` widths apply
     }
 }
 
@@ -110,9 +110,6 @@ fn default_active() -> String {
 }
 
 impl Client {
-    pub fn health_color(&self) -> ratatui::style::Color {
-        crate::theme::status_color(&self.status)
-    }
     pub fn location_str(&self) -> String {
         match (&self.city, &self.country) {
             (Some(c), Some(co)) => format!("{} · {}", c, co),
@@ -184,9 +181,9 @@ impl Project {
                 if let Ok(due) = NaiveDate::parse_from_str(d, "%Y-%m-%d") {
                     let days = (due - today).num_days();
                     if days < 0 {
-                        format!("{} · {}d ago", d, -days)
+                        format!("{} · {}d ago", crate::utils::dmy(d), -days)
                     } else {
-                        format!("{} · {}d", d, days)
+                        format!("{} · {}d", crate::utils::dmy(d), days)
                     }
                 } else {
                     d.clone()
@@ -238,7 +235,7 @@ impl Milestone {
         }
     }
     pub fn due_display(&self) -> String {
-        self.due_at.as_deref().unwrap_or("").to_string()
+        crate::utils::dmy(self.due_at.as_deref().unwrap_or(""))
     }
 }
 
