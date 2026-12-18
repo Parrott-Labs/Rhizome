@@ -1,6 +1,8 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use crate::app::{App, Focus, Mode, NewClientForm, NewContactForm, NewProjectForm, View};
+use crate::app::{
+    App, Focus, Mode, NewCardForm, NewClientForm, NewContactForm, NewProjectForm, View,
+};
 use crate::models::{PROJECT_STATUSES, ProjectStatus};
 use crate::utils::parse_hours_from_message;
 
@@ -21,6 +23,17 @@ pub fn handle_key(key: KeyEvent, app: &mut App) {
         Mode::NewClient(form) => handle_new_client(key, app, form),
         Mode::NewProject(form) => handle_new_project(key, app, form),
         Mode::NewContact(form) => handle_new_contact(key, app, form),
+        Mode::NewCard(form) => handle_new_card(key, app, form),
+        Mode::ViewCard => match key.code {
+            KeyCode::Esc | KeyCode::Char('v') | KeyCode::Enter => app.mode = Mode::Normal,
+            KeyCode::Char('e') => {
+                if let Some(card) = app.selected_card() {
+                    let form = NewCardForm::new(Some(card), app.client_name(&card.client_id));
+                    app.mode = Mode::NewCard(form);
+                }
+            }
+            _ => {}
+        },
         Mode::ViewContacts => handle_view_contacts(key, app),
         Mode::AddHours {
             project_id,
@@ -66,6 +79,10 @@ fn handle_normal(key: KeyEvent, app: &mut App) {
                 app.switch_view(View::Projects);
                 return;
             }
+            KeyCode::Char('k') => {
+                app.switch_view(View::Kanban);
+                return;
+            }
             KeyCode::Char('g') => {
                 app.nav_first();
                 return;
@@ -84,6 +101,40 @@ fn handle_normal(key: KeyEvent, app: &mut App) {
         KeyCode::Char('1') => app.switch_view(View::Dashboard),
         KeyCode::Char('2') => app.switch_view(View::Clients),
         KeyCode::Char('3') => app.switch_view(View::Projects),
+        KeyCode::Char('4') => app.switch_view(View::Kanban),
+
+        // Kanban: h/l pick lane, H/L move the card across lanes
+        KeyCode::Char('h') | KeyCode::Left if app.active_view == View::Kanban => app.nav_lane(-1),
+        KeyCode::Char('l') | KeyCode::Right if app.active_view == View::Kanban => app.nav_lane(1),
+        KeyCode::Char('H') if app.active_view == View::Kanban => {
+            let _ = app.move_card(-1);
+        }
+        KeyCode::Char('L') if app.active_view == View::Kanban => {
+            let _ = app.move_card(1);
+        }
+        KeyCode::Char('n') if app.active_view == View::Kanban => {
+            app.mode = Mode::NewCard(NewCardForm::new(None, ""));
+        }
+        KeyCode::Char('v') if app.active_view == View::Kanban && app.selected_card().is_some() => {
+            app.mode = Mode::ViewCard;
+        }
+        KeyCode::Char('e') if app.active_view == View::Kanban => {
+            if let Some(card) = app.selected_card() {
+                let form = NewCardForm::new(Some(card), app.client_name(&card.client_id));
+                app.mode = Mode::NewCard(form);
+            }
+        }
+        KeyCode::Char('d') if app.active_view == View::Kanban => {
+            if let Some(card) = app.selected_card() {
+                app.mode = Mode::ConfirmDelete {
+                    kind: "card".into(),
+                    id: card.id.clone(),
+                    name: card.title.clone(),
+                    warning: None,
+                    context: None,
+                };
+            }
+        }
 
         // g-stroke first key
         KeyCode::Char('g') => {
@@ -133,7 +184,7 @@ fn handle_normal(key: KeyEvent, app: &mut App) {
                     };
                 }
             }
-            View::Dashboard => {}
+            View::Dashboard | View::Kanban => {}
         },
 
         // New client / new project
@@ -170,6 +221,43 @@ fn handle_normal(key: KeyEvent, app: &mut App) {
                 app.focus = Focus::Right;
             }
         }
+
+        // Timer: stop if running (prefilled hours prompt), else start on the
+        // selected project (Projects view) or the last timed one (elsewhere),
+        // falling back to the Projects view when there is none.
+        KeyCode::Char('t') => match app.stop_timer() {
+            Ok(Some((project_id, hours))) => {
+                // The hours prompt renders in the Projects view, on the selected row.
+                if let Some(i) = app.projects.iter().position(|p| p.id == project_id) {
+                    app.switch_view(View::Projects);
+                    app.project_list.select(Some(i));
+                    app.mode = Mode::AddHours {
+                        project_id,
+                        input: hours.map(|h| h.to_string()).unwrap_or_default(),
+                        error: None,
+                    };
+                    app.focus = Focus::Right;
+                }
+            }
+            Ok(None) => {
+                let id = if app.active_view == View::Projects {
+                    app.selected_project().map(|p| p.id.clone())
+                } else {
+                    app.timer
+                        .last_project_id
+                        .clone()
+                        .filter(|id| app.projects.iter().any(|p| &p.id == id))
+                };
+                match id {
+                    Some(id) => {
+                        let _ = app.start_timer(&id);
+                    }
+                    // Nothing to resume yet: go pick a project.
+                    None => app.switch_view(View::Projects),
+                }
+            }
+            Err(_) => {}
+        },
 
         // Open hours log for selected project
         KeyCode::Char('l') if app.active_view == View::Projects => {
@@ -332,6 +420,10 @@ fn handle_confirm_delete(
                 "contact" => {
                     let _ = app.delete_contact(&id);
                     app.mode = Mode::ViewContacts;
+                }
+                "card" => {
+                    app.mode = Mode::Normal;
+                    let _ = app.delete_card(&id);
                 }
                 "hours_entry" => {
                     let project_id = context.unwrap_or("").to_string();
@@ -574,6 +666,70 @@ fn handle_new_project(key: KeyEvent, app: &mut App, mut form: NewProjectForm) {
         }
         _ => {}
     }
+}
+
+fn handle_new_card(key: KeyEvent, app: &mut App, mut form: NewCardForm) {
+    // Shift+Enter (or Alt+Enter, for terminals that can't report Shift) adds a line to the description
+    if key.code == KeyCode::Enter
+        && form.focused == 3
+        && key
+            .modifiers
+            .intersects(KeyModifiers::SHIFT | KeyModifiers::ALT)
+    {
+        form.error = None;
+        form.fields[3].value.push('\n');
+        app.mode = Mode::NewCard(form);
+        return;
+    }
+    let save = (key.code == KeyCode::Char('s') && key.modifiers.contains(KeyModifiers::CONTROL))
+        || (key.code == KeyCode::Enter && form.focused == form.fields.len() - 1);
+    if save {
+        if !form.is_valid() {
+            form.error = Some("title and client are required".into());
+        } else if let Err(e) = app.save_card_form(&form) {
+            form.error = Some(e.to_string());
+        } else {
+            app.mode = Mode::Normal;
+            return;
+        }
+        app.mode = Mode::NewCard(form);
+        return;
+    }
+    match key.code {
+        KeyCode::Esc => {
+            app.mode = Mode::Normal;
+            return;
+        }
+        KeyCode::Tab | KeyCode::Down | KeyCode::Enter => {
+            // Auto-complete client name before advancing (same as the project form)
+            if form.focused == 1 {
+                let typed = form.fields[1].value.trim().to_lowercase();
+                if !typed.is_empty()
+                    && let Some(c) = app
+                        .clients
+                        .iter()
+                        .find(|c| c.name.to_lowercase().starts_with(&typed))
+                {
+                    form.fields[1].value = c.name.clone();
+                }
+            }
+            form.error = None;
+            form.next_field();
+        }
+        KeyCode::BackTab | KeyCode::Up => {
+            form.error = None;
+            form.prev_field();
+        }
+        KeyCode::Char(c) => {
+            form.error = None;
+            form.fields[form.focused].value.push(c);
+        }
+        KeyCode::Backspace => {
+            form.fields[form.focused].value.pop();
+        }
+        _ => {}
+    }
+    app.mode = Mode::NewCard(form);
 }
 
 fn handle_add_hours(

@@ -2,8 +2,8 @@ use ratatui::widgets::ListState;
 
 use crate::config::Config;
 use crate::models::{
-    ActivityEntry, BrokenProject, CONTACT_KINDS, Client, ContactMoment, PROJECT_STATUSES, Project,
-    ProjectStatus, Stats,
+    ActivityEntry, BrokenProject, CONTACT_KINDS, Card, Client, ContactMoment, LANES, Lane,
+    PROJECT_STATUSES, Project, ProjectStatus, Stats,
 };
 use crate::storage::Storage;
 use crate::store::Store;
@@ -29,6 +29,8 @@ pub enum Mode {
     NewClient(NewClientForm),
     NewProject(NewProjectForm),
     NewContact(NewContactForm),
+    NewCard(NewCardForm),
+    ViewCard, // detail popup for the selected kanban card
     ViewContacts,
     AddHours {
         project_id: String,
@@ -193,6 +195,7 @@ pub enum View {
     Dashboard,
     Clients,
     Projects,
+    Kanban,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -239,8 +242,10 @@ pub struct App {
     pub projects: Vec<Project>,
     pub activity: Vec<ActivityEntry>,
     pub contacts: Vec<ContactMoment>,
+    pub cards: Vec<Card>,
     pub stats: Stats,
     pub broken_projects: Vec<BrokenProject>,
+    pub timer: crate::models::Timer,
 
     // List selection state
     pub client_list: ListState,
@@ -250,6 +255,8 @@ pub struct App {
     pub hours_list: ListState,
     pub search_list: ListState,
     pub search_results: Vec<SearchResult>,
+    pub kanban_lane: usize, // index into LANES
+    pub kanban_card: usize, // index into the visible cards of that lane
 
     // Animation ticks
     pub tick_count: u64,
@@ -287,8 +294,10 @@ impl App {
         projects.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
         let activity = store.load_activity()?;
         let contacts = store.load_contacts()?;
+        let cards = store.load_cards()?;
         let stats = Store::compute_stats(&clients, &projects, &activity);
         let broken_projects = store.load_broken_projects()?;
+        let timer = store.load_timer();
 
         let boot_lines = vec![
             (
@@ -354,8 +363,10 @@ impl App {
             projects,
             activity,
             contacts,
+            cards,
             stats,
             broken_projects,
+            timer,
             client_list,
             project_list,
             dashboard_list,
@@ -363,6 +374,8 @@ impl App {
             hours_list: ListState::default(),
             search_list: ListState::default(),
             search_results: Vec::new(),
+            kanban_lane: 0,
+            kanban_card: 0,
             tick_count: 0,
             boot_phase: BootPhase::Logo,
             boot_lines_shown: 0,
@@ -435,6 +448,7 @@ impl App {
             View::Dashboard => step_list(&mut self.dashboard_list, self.projects.len(), 1),
             View::Clients => step_list(&mut self.client_list, self.clients.len(), 1),
             View::Projects => step_list(&mut self.project_list, self.projects.len(), 1),
+            View::Kanban => self.nav_card(1),
         }
     }
 
@@ -443,6 +457,7 @@ impl App {
             View::Dashboard => step_list(&mut self.dashboard_list, self.projects.len(), -1),
             View::Clients => step_list(&mut self.client_list, self.clients.len(), -1),
             View::Projects => step_list(&mut self.project_list, self.projects.len(), -1),
+            View::Kanban => self.nav_card(-1),
         }
     }
 
@@ -451,6 +466,7 @@ impl App {
             View::Dashboard => self.dashboard_list.select(Some(0)),
             View::Clients => self.client_list.select(Some(0)),
             View::Projects => self.project_list.select(Some(0)),
+            View::Kanban => self.kanban_card = 0,
         }
     }
 
@@ -474,6 +490,7 @@ impl App {
                     self.project_list.select(Some(n - 1));
                 }
             }
+            View::Kanban => self.nav_card(i64::MAX / 2),
         }
     }
 
@@ -719,6 +736,126 @@ impl App {
             .collect()
     }
 
+    // ── Kanban ────────────────────────────────────────────────────────────────
+
+    pub fn lane_cards(&self, lane: Lane) -> Vec<&Card> {
+        let today = chrono::Local::now().date_naive();
+        self.cards
+            .iter()
+            .filter(|c| c.lane == lane && c.on_board(today))
+            .collect()
+    }
+
+    pub fn selected_card(&self) -> Option<&Card> {
+        self.lane_cards(LANES[self.kanban_lane])
+            .get(self.kanban_card)
+            .copied()
+    }
+
+    pub fn client_name(&self, client_id: &str) -> &str {
+        self.clients
+            .iter()
+            .find(|c| c.id == client_id)
+            .map(|c| c.name.as_str())
+            .unwrap_or("?")
+    }
+
+    pub fn nav_card(&mut self, delta: i64) {
+        let n = self.lane_cards(LANES[self.kanban_lane]).len() as i64;
+        self.kanban_card = (self.kanban_card as i64 + delta).clamp(0, (n - 1).max(0)) as usize;
+    }
+
+    pub fn nav_lane(&mut self, delta: i64) {
+        self.kanban_lane =
+            (self.kanban_lane as i64 + delta).clamp(0, LANES.len() as i64 - 1) as usize;
+        self.nav_card(0);
+    }
+
+    /// Move the selected card one lane left/right; selection follows it.
+    pub fn move_card(&mut self, delta: i64) -> std::io::Result<()> {
+        let target = self.kanban_lane as i64 + delta;
+        if !(0..LANES.len() as i64).contains(&target) {
+            return Ok(());
+        }
+        let Some(id) = self.selected_card().map(|c| c.id.clone()) else {
+            return Ok(());
+        };
+        let lane = LANES[target as usize];
+        let card = self.cards.iter_mut().find(|c| c.id == id).unwrap();
+        card.lane = lane;
+        card.closed_at = (lane == Lane::Done)
+            .then(|| chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string());
+        Store::new(&self.storage).save_card(card)?;
+        self.kanban_lane = target as usize;
+        self.kanban_card = self
+            .lane_cards(lane)
+            .iter()
+            .position(|c| c.id == id)
+            .unwrap_or(0);
+        Ok(())
+    }
+
+    pub fn save_card_form(&mut self, form: &NewCardForm) -> std::io::Result<()> {
+        use chrono::{NaiveDate, Utc};
+        let err = |m: String| std::io::Error::new(std::io::ErrorKind::InvalidInput, m);
+
+        let typed = form.fields[1].value.trim().to_lowercase();
+        let client_id = self
+            .clients
+            .iter()
+            .find(|c| c.name.to_lowercase().starts_with(&typed))
+            .map(|c| c.id.clone())
+            .ok_or_else(|| {
+                err(format!(
+                    "no client matching '{}'",
+                    form.fields[1].value.trim()
+                ))
+            })?;
+        let due = non_empty(&form.fields[2].value);
+        if let Some(d) = &due {
+            NaiveDate::parse_from_str(d, "%Y-%m-%d")
+                .map_err(|_| err("due must be YYYY-MM-DD".into()))?;
+        }
+
+        let existing = form
+            .edit_id
+            .as_ref()
+            .and_then(|id| self.cards.iter().find(|c| &c.id == id));
+        let card = Card {
+            id: existing
+                .map(|c| c.id.clone())
+                .unwrap_or_else(|| uuid::Uuid::new_v4().to_string()),
+            client_id,
+            title: form.fields[0].value.trim().to_string(),
+            description: non_empty(&form.fields[3].value),
+            lane: existing.map(|c| c.lane).unwrap_or(Lane::Inbox),
+            due,
+            created_at: existing
+                .map(|c| c.created_at.clone())
+                .unwrap_or_else(|| Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string()),
+            closed_at: existing.and_then(|c| c.closed_at.clone()),
+        };
+
+        let store = Store::new(&self.storage);
+        store.save_card(&card)?;
+        self.cards = store.load_cards()?;
+        self.kanban_lane = LANES.iter().position(|&l| l == card.lane).unwrap_or(0);
+        self.kanban_card = self
+            .lane_cards(card.lane)
+            .iter()
+            .position(|c| c.id == card.id)
+            .unwrap_or(0);
+        Ok(())
+    }
+
+    pub fn delete_card(&mut self, id: &str) -> std::io::Result<()> {
+        let store = Store::new(&self.storage);
+        store.delete_card(id)?;
+        self.cards = store.load_cards()?;
+        self.nav_card(0);
+        Ok(())
+    }
+
     // ── Mutations ─────────────────────────────────────────────────────────────
 
     pub fn repair_project(&mut self, idx: usize, new_status: ProjectStatus) -> std::io::Result<()> {
@@ -945,6 +1082,47 @@ impl App {
         self.activity = store.load_activity()?;
         self.stats = Store::compute_stats(&self.clients, &self.projects, &self.activity);
         Ok(())
+    }
+
+    pub fn start_timer(&mut self, project_id: &str) -> std::io::Result<()> {
+        let now = chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string();
+        self.timer.project_id = Some(project_id.to_string());
+        self.timer.started_at = Some(now);
+        self.timer.last_project_id = Some(project_id.to_string());
+        Store::new(&self.storage).save_timer(&self.timer)
+    }
+
+    /// Stops the timer; returns the project and elapsed hours (None if unreadable).
+    pub fn stop_timer(&mut self) -> std::io::Result<Option<(String, Option<f64>)>> {
+        let Some(project_id) = self.timer.running().map(str::to_string) else {
+            return Ok(None);
+        };
+        let hours = self
+            .timer
+            .elapsed_secs(chrono::Utc::now())
+            .map(|s| (s as f64 / 36.0).round() / 100.0);
+        self.timer.project_id = None;
+        self.timer.started_at = None;
+        Store::new(&self.storage).save_timer(&self.timer)?;
+        Ok(Some((project_id, hours)))
+    }
+
+    /// "HH:MM · project" for the running timer.
+    pub fn timer_label(&self) -> Option<String> {
+        let id = self.timer.running()?;
+        let secs = self.timer.elapsed_secs(chrono::Utc::now()).unwrap_or(0);
+        let name = self
+            .projects
+            .iter()
+            .find(|p| p.id == id)
+            .map(|p| p.name.as_str())
+            .unwrap_or("?");
+        Some(format!(
+            "{:02}:{:02} · {}",
+            secs / 3600,
+            secs / 60 % 60,
+            name
+        ))
     }
 
     pub fn project_hours(&self, project_id: &str) -> Vec<&crate::models::ActivityEntry> {
@@ -1388,6 +1566,61 @@ impl NewContactForm {
             .unwrap_or(0);
         self.fields[1].value =
             CONTACT_KINDS[(cur + CONTACT_KINDS.len() - 1) % CONTACT_KINDS.len()].to_string();
+    }
+
+    pub fn next_field(&mut self) {
+        self.focused = (self.focused + 1) % self.fields.len();
+    }
+    pub fn prev_field(&mut self) {
+        self.focused = self.focused.checked_sub(1).unwrap_or(self.fields.len() - 1);
+    }
+}
+
+// ── New-card form ─────────────────────────────────────────────────────────────
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct NewCardForm {
+    // 0 title, 1 client, 2 due (YYYY-MM-DD), 3 description
+    pub fields: Vec<FormField>,
+    pub focused: usize,
+    pub error: Option<String>,
+    pub edit_id: Option<String>,
+}
+
+impl NewCardForm {
+    pub fn new(card: Option<&Card>, client_name: &str) -> Self {
+        let field = |label, value: String, required| FormField {
+            label,
+            value,
+            required,
+        };
+        Self {
+            fields: vec![
+                field(
+                    "title",
+                    card.map(|c| c.title.clone()).unwrap_or_default(),
+                    true,
+                ),
+                field("client", client_name.to_string(), true),
+                field(
+                    "due",
+                    card.and_then(|c| c.due.clone()).unwrap_or_default(),
+                    false,
+                ),
+                field(
+                    "description",
+                    card.and_then(|c| c.description.clone()).unwrap_or_default(),
+                    false,
+                ),
+            ],
+            focused: 0,
+            error: None,
+            edit_id: card.map(|c| c.id.clone()),
+        }
+    }
+
+    pub fn is_valid(&self) -> bool {
+        !self.fields[0].value.trim().is_empty() && !self.fields[1].value.trim().is_empty()
     }
 
     pub fn next_field(&mut self) {
