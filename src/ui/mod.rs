@@ -1,3 +1,10 @@
+mod boot;
+mod clients;
+mod dashboard;
+mod kanban;
+mod projects;
+mod widgets;
+
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Rect},
@@ -8,13 +15,6 @@ use ratatui::{
 
 use crate::app::{App, Focus, Mode, SearchResult, View};
 use crate::theme::*;
-
-mod boot;
-mod clients;
-mod dashboard;
-mod kanban;
-mod projects;
-mod widgets;
 
 pub fn render(frame: &mut Frame, app: &App) {
     let area = frame.area();
