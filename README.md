@@ -1,84 +1,119 @@
 <img width="1267" height="462" alt="Rhizome logo" src="https://github.com/user-attachments/assets/a8844151-2b87-446e-bb16-318d11a0b16b" />
 
-# Rhizome - the CRM that lives inside your terminal
+# Rhizome
 
-A **local-first**, TUI for managing clients and projects.
+**A local-first CRM that lives in your terminal.** Clients, projects, hours and tasks, in plain files on your own disk.
 
-## At a glance
+[![Rhizome demo: finding a client, starting a timer and moving a kanban card](assets/rhizome-demo.gif)](assets/rhizome-demo.mp4)
 
-```
-┌─ rhizome ──────────────────────────────────────────────── 120×36 ─┐
-│                                                                   │
-│  ≋ RHIZOME v0.1.0    [1] dashboard · [2] clients · [3] projects   │
-│                                                                   │
-│  ─────────────────────────────────────────────────────────────    │
-│                                                                   │
-│   CLIENTS           ACTIVE            HOURS LOGGED    ATTENTION   │
-│   12                7                 31.5h           2           │
-│                     of 23 total       +4.2h vs last   follow-up   │
-│                                                                   │
-│   RECENT ACTIVITY                      NETWORK · ACTIVE RHIZOME   │
-│   ─────────────────────────────        ─────────────────────────  │
-│   │ halyard   north & co.  ● active    ≋ rhizome                  │
-│     ember     claywork     ● active    ├── ◉ north & co.          │
-│     lattice   studio kw.   ● blocked   │   ├── halyard  ● pending │
-│     bloom     horus        ● pending   │   └── atlas    ○ active  │
-│     osprey    zilt         · archived  ├── ◉ claywork             │
-│                                        │   └── ember    ● active  │
-│  ─────────────────────────────────────────────────────────────    │
-│  ── NORMAL ──   j k 123 gg G   / : q                ● online      │
-└───────────────────────────────────────────────────────────────────┘
-```
+<sub>25 seconds, using made-up clients. [Watch it in full quality](assets/rhizome-demo.mp4).</sub>
 
----
+## Why
 
-## Features
+Our client admin was spread across lists, shared notes, a spreadsheet and WhatsApp. The CRMs we looked at took too many clicks to tell us too little. We already work in the terminal, so we built one that fits there.
 
-| | |
-|---|---|
-| **local‑first**      | Locally saved TOML files live on your drive. |
-| **vim‑native**       | `hjkl`, `:commands`, `/search`. modal. no mouse needed. |
-| **bare‑metal**       | No electron, no chromium, no telemetry. just a binary |
-| **minimalistic interface**       | Ships with projects, clients, hours and contact logs |
+Rhizome is for developers, freelancers and small technical studios who want to see what's going on and what comes next.
 
----
+## What it does
+
+### See what needs you
+
+![The dashboard with hours per client, project status and upcoming milestones](assets/dashboard.png)
+
+Hours per client this week and month, project status, and what's due next. Clients you haven't spoken to in 30 days show up as a reminder.
+
+### Track time with one key
+
+![A project with its budget and milestones, and a running timer in the top bar](assets/timer.png)
+
+Press `t` to start and `t` to stop. The hours are filled in for you to confirm. The timer keeps running after you quit.
+
+### Move work forward
+
+![The kanban board with five lanes: inbox, todo, doing, waiting and done](assets/kanban.png)
+
+One board for all your clients, with five lanes from inbox to done. Cards that are due turn red.
+
+### Remember every conversation
+
+Log emails, calls and meetings per client, so you always know what was agreed and when.
+
+## Your data
+
+- **Plain TOML files.** Read them, back them up or put them in git.
+- **No account, no cloud, no telemetry.** The only network request is a check for new releases on GitHub, about once a day.
+
+| System  | Location |
+|---------|----------|
+| Linux   | `~/.local/share/rhizome` |
+| macOS   | `~/Library/Application Support/com.ParrottLabs.Rhizome` |
+| Windows | `%APPDATA%\ParrottLabs\Rhizome\data` |
+
+> [!WARNING]
+> Rhizome is pre-1.0 and changes often. Back up this folder before you update.
 
 ## Install
-Download the binary from the releases tab, optionally add an alias.
 
-Or build it yourself:
+You need [Rust](https://rustup.rs) 1.88 or newer.
 
-```
-cargo build
-./target/debug/rhizome
+```sh
+cargo install --locked --git https://github.com/Parrott-Labs/Rhizome
 ```
 
-## Usage
+Then run `rhizome`. To update, run the install command again.
 
-### Keys
-| key           | in                  | does                           |
-|---------------|---------------------|--------------------------------|
-| `1` `2` `3`   | anywhere            | dashboard / clients / projects |
-| `c`           | client list         | opens up contact log sidepanel | 
-| `l`           | project list        | opens up hour log sidepanel    |
-| `j` `k`       | list                | move selection down / up       |
-| `gg` `G`      | list                | first / last                   |
-| `/`           | anywhere            | live filter                    |
-| `n`           | list                | new                            |
-| `e`           | row / detail        | edit                           |
-| `d`           | row                 | delete (confirms)              |
-| `q`  `:q`     | anywhere            | quit                           |
-| `Esc`         | anywhere            | back to NORMAL                 |
+## Get started
 
-## Status
+1. Press `2`, then `n`, to add a client.
+2. Press `3`, then `n`, to add a project for that client.
+3. Press `t` to start the timer.
 
-This project is currently undergoing frequent updates. And will be considered unstable before version 1.0. Make sure you back up your database (`.local/share/rhizome`).
+In a form, `Tab` moves to the next field, `Ctrl+s` saves and `Esc` cancels.
 
-### Future plans
-- Documentation
-- Client notes and project notes
-- Export functionality
-- Paid sync and cloud service
-- Quick edit cli support
-- Proper installation
+## Keys
+
+**Anywhere**
+
+| Key | Action |
+|-----|--------|
+| `1` `2` `3` `4` | Dashboard, clients, projects, kanban |
+| `/` | Search clients and projects |
+| `t` | Start or stop the timer |
+| `j` `k` | Move down or up |
+| `gg` `G` | First or last item |
+| `Esc` | Back |
+| `q` or `:q` | Quit |
+
+**Clients and projects**
+
+| Key | Action |
+|-----|--------|
+| `n` `e` `d` | New, edit, delete |
+| `c` | Contact log (clients) |
+| `l` | Hour log (projects) |
+
+**Kanban**
+
+| Key | Action |
+|-----|--------|
+| `h` `l` | Previous or next lane |
+| `H` `L` | Move the card to the previous or next lane |
+| `n` `e` `v` `d` | New, edit, view, delete |
+
+Outside the projects view, `t` resumes the project you timed last.
+
+## Planned
+
+- Prebuilt binaries
+- Client and project notes
+- Export
 - Config file
+- Quick edits from the command line
+- Documentation
+- Optional paid sync
+
+Missing something, or found a bug? [Open an issue](https://github.com/Parrott-Labs/Rhizome/issues).
+
+## License
+
+[Apache 2.0](LICENSE). Made by [Parrott](https://parrott.nl), a design and development studio in the Netherlands.
