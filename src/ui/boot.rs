@@ -39,7 +39,8 @@ pub fn render_boot(frame: &mut Frame, app: &App, area: Rect) {
     let np = app.projects.len();
     lines.push(Line::from(Span::styled(
         format!(
-            "     rhizome · local node · v0.1.0 · {np} edge{} · {nc} root{}",
+            "     rhizome · local node · v{} · {np} edge{} · {nc} root{}",
+            env!("CARGO_PKG_VERSION"),
             if np == 1 { "" } else { "s" },
             if nc == 1 { "" } else { "s" }
         ),

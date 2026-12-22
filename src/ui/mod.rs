@@ -1,3 +1,10 @@
+mod boot;
+mod clients;
+mod dashboard;
+mod kanban;
+mod projects;
+mod widgets;
+
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Rect},
@@ -8,13 +15,6 @@ use ratatui::{
 
 use crate::app::{App, Focus, Mode, SearchResult, View};
 use crate::theme::*;
-
-mod boot;
-mod clients;
-mod dashboard;
-mod kanban;
-mod projects;
-mod widgets;
 
 pub fn render(frame: &mut Frame, app: &App) {
     let area = frame.area();
@@ -93,7 +93,7 @@ fn render_topbar(frame: &mut Frame, app: &App, area: Rect) {
     let mut title_spans: Vec<Span> = vec![
         Span::styled("≋ ", bold_fg(BRAND)),
         Span::styled("RHIZOME ", bold_fg(ACCENT)),
-        Span::styled("v0.1.0  ", fg(SUBTLE)),
+        Span::styled(format!("v{} ", env!("CARGO_PKG_VERSION")), fg(SUBTLE)),
     ];
     title_spans.extend(tab(View::Dashboard, "dashboard", "1"));
     title_spans.extend(tab(View::Clients, "clients", "2"));
