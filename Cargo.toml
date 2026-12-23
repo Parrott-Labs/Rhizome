@@ -1,7 +1,18 @@
 [package]
-name = "rhizome"
-version = "0.4.0"
+name = "rhizome-tui"
+version = "0.4.1"
 edition = "2024"
+rust-version = "1.88"
+authors = ["Parrott"]
+description = "A local-first CRM that lives in your terminal"
+license = "Apache-2.0"
+repository = "https://github.com/Parrott-Labs/Rhizome"
+keywords = ["crm", "tui", "terminal", "time-tracking", "kanban"]
+exclude = ["assets/"]
+
+[[bin]]
+name = "rhizome"
+path = "src/main.rs"
 
 [dependencies]
 ratatui = "0.29"
