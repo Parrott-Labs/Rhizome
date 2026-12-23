@@ -57,10 +57,12 @@ Log emails, calls and meetings per client, so you always know what was agreed an
 You need [Rust](https://rustup.rs) 1.88 or newer.
 
 ```sh
-cargo install --locked --git https://github.com/Parrott-Labs/Rhizome
+cargo install --locked rhizome-tui
 ```
 
 Then run `rhizome`. To update, run the install command again.
+
+Installed 0.4.0 or older from GitHub? Run `cargo uninstall rhizome` first. Your data stays where it is.
 
 ## Get started
 
