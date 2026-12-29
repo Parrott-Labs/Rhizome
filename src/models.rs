@@ -59,8 +59,6 @@ impl From<&str> for ProjectStatus {
 pub struct BrokenProject {
     pub path: std::path::PathBuf,
     pub name: String,
-    pub id: String,
-    pub client_id: String,
     pub bad_status: String,
     pub raw_toml: String,
 }
@@ -191,11 +189,6 @@ impl Project {
             }
         }
     }
-    pub fn rate_display(&self) -> String {
-        self.rate_cents
-            .map(|c| format!("€ {} / h", c / 100))
-            .unwrap_or_default()
-    }
     pub fn sparkline_str(&self) -> String {
         const SPARKS: [char; 9] = [' ', '▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
         let data: Vec<u8> = if self.pulse.is_empty() {
@@ -251,33 +244,6 @@ pub struct ActivityEntry {
     pub at: String,
     #[serde(default)]
     pub hours: Option<f64>,
-}
-
-impl ActivityEntry {
-    pub fn symbol(&self) -> &str {
-        match self.kind.as_str() {
-            "deploy" | "invoice" => "✓",
-            "warn" => "!",
-            "call" => "→",
-            _ => "·",
-        }
-    }
-    pub fn symbol_color(&self) -> ratatui::style::Color {
-        match self.kind.as_str() {
-            "deploy" | "invoice" => crate::theme::GREEN,
-            "warn" => crate::theme::AMBER,
-            "call" => crate::theme::BLUE,
-            _ => crate::theme::ACCENT,
-        }
-    }
-    pub fn at_short(&self) -> &str {
-        // Return first 16 chars of ISO timestamp: "2026-04-02 11:30"
-        if self.at.len() >= 16 {
-            &self.at[..16]
-        } else {
-            &self.at
-        }
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

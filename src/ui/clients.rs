@@ -404,22 +404,6 @@ fn render_contact_list_view(
             .map(|(i, c)| {
                 let sel = i == selected;
                 let bg = if sel { SELECTED_BG } else { BG };
-                let edge = if sel {
-                    Span::styled("│", fg(BRAND))
-                } else {
-                    Span::raw(" ")
-                };
-                Line::from(vec![
-                    edge,
-                    Span::raw(" "),
-                    Span::styled(dmy(&c.date), if sel { bold_fg(ACCENT) } else { fg(SUBTLE) }),
-                    Span::raw("   "),
-                    Span::styled(c.kind_symbol().to_string(), fg(c.kind_color())),
-                    Span::raw(" "),
-                    Span::styled(format!("{:<8}", &c.kind), fg(c.kind_color())),
-                    Span::raw("  "),
-                    Span::styled(c.summary.clone(), if sel { fg(TEXT) } else { fg(SUBTLE) }),
-                ]);
                 ListItem::new(Line::from(vec![
                     if sel {
                         Span::styled("│", fg(BRAND))

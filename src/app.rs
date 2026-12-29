@@ -513,14 +513,6 @@ impl App {
             .collect()
     }
 
-    pub fn client_activity(&self, client_id: &str) -> Vec<&ActivityEntry> {
-        self.activity
-            .iter()
-            .filter(|a| a.client_id.as_deref() == Some(client_id))
-            .take(5)
-            .collect()
-    }
-
     pub fn client_contacts(&self, client_id: &str) -> Vec<&ContactMoment> {
         self.contacts
             .iter()
