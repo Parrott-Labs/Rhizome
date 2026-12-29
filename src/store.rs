@@ -225,8 +225,6 @@ impl<'a> Store<'a> {
                         let n = get("name");
                         if n.is_empty() { "unknown".into() } else { n }
                     },
-                    id: get("id"),
-                    client_id: get("client_id"),
                     bad_status: get("status"),
                     raw_toml: text,
                 });

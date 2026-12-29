@@ -2,7 +2,6 @@ use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 const CHECK_INTERVAL_SECS: u64 = 24 * 60 * 60;
 const API_URL: &str = "https://api.github.com/repos/Parrott-Labs/Rhizome/releases/latest";
@@ -46,10 +45,6 @@ fn save_cache(release: &Release) {
     if let Some(parent) = path.parent() {
         let _ = fs::create_dir_all(parent);
     }
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
     if let Ok(json) = serde_json::to_string(&Cache {
         release: release.clone(),
     }) {
