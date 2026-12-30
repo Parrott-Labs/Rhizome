@@ -30,7 +30,7 @@ pub fn render_projects(frame: &mut Frame, app: &App, area: Rect) {
             error,
         } => {
             if let Some(project) = app.selected_project() {
-                render_project_detail(frame, project, cols[1]);
+                render_project_detail(frame, project, &app.activity, cols[1]);
             }
             render_add_hours_popup(frame, project_id, input, error.as_deref(), cols[1]);
         }
@@ -73,7 +73,7 @@ pub fn render_projects(frame: &mut Frame, app: &App, area: Rect) {
         }
         _ => {
             if let Some(project) = app.selected_project() {
-                render_project_detail(frame, project, cols[1]);
+                render_project_detail(frame, project, &app.activity, cols[1]);
             }
         }
     }
@@ -156,7 +156,7 @@ fn project_list_item(idx: usize, p: &Project, selected: bool, timing: bool) -> L
 
 // ── Project detail ────────────────────────────────────────────────────────────
 
-fn render_project_detail(frame: &mut Frame, p: &Project, area: Rect) {
+fn render_project_detail(frame: &mut Frame, p: &Project, activity: &[ActivityEntry], area: Rect) {
     let layout = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
@@ -213,13 +213,13 @@ fn render_project_detail(frame: &mut Frame, p: &Project, area: Rect) {
     );
 
     // Key-value
-    render_project_kv(frame, p, layout[4]);
+    render_project_kv(frame, p, activity, layout[4]);
 
     // Burn label
     frame.render_widget(Paragraph::new(Span::styled("Burn", fg(SUBTLE))), layout[6]);
 
     // Progress bars
-    render_burn_bars(frame, p, layout[7]);
+    render_burn_bars(frame, p, activity, layout[7]);
 
     // Milestones label
     frame.render_widget(
@@ -231,7 +231,7 @@ fn render_project_detail(frame: &mut Frame, p: &Project, area: Rect) {
     render_milestones(frame, &p.milestones, layout[10]);
 }
 
-fn render_project_kv(frame: &mut Frame, p: &Project, area: Rect) {
+fn render_project_kv(frame: &mut Frame, p: &Project, activity: &[ActivityEntry], area: Rect) {
     let lw = 12usize;
     let mut lines = Vec::new();
 
@@ -245,21 +245,20 @@ fn render_project_kv(frame: &mut Frame, p: &Project, area: Rect) {
     }
 
     if let Some(b) = p.budget_hours {
-        let unit = if p.budget_kind == "monthly" {
-            "h / mo"
-        } else {
-            "h total"
-        };
+        let unit = if p.is_monthly() { "h / mo" } else { "h total" };
         lines.push(kv!("budget", format!("{} {}", b, unit), CYAN));
     }
 
+    let today = chrono::Local::now().date_naive();
+    let spent = p.budget_spent(activity, today);
+    let period = if p.is_monthly() { " this month" } else { "" };
     let spent_pct = p
-        .spent_pct()
+        .spent_pct(activity, today)
         .map(|f| format!("  ({:.0}%)", f * 100.0))
         .unwrap_or_default();
     lines.push(Line::from(vec![
         Span::styled(format!("{:<lw$}", "spent"), fg(SUBTLE)),
-        Span::styled(format!("{:.1} h", p.spent_hours), fg(CYAN)),
+        Span::styled(format!("{spent:.1} h{period}"), fg(CYAN)),
         Span::styled(spent_pct, fg(SUBTLE)),
     ]));
 
@@ -285,17 +284,14 @@ fn render_project_kv(frame: &mut Frame, p: &Project, area: Rect) {
     frame.render_widget(Paragraph::new(Text::from(lines)), area);
 }
 
-fn render_burn_bars(frame: &mut Frame, p: &Project, area: Rect) {
+fn render_burn_bars(frame: &mut Frame, p: &Project, activity: &[ActivityEntry], area: Rect) {
     let w = area.width as usize;
     let mut lines = Vec::new();
 
     if let Some(budget) = p.budget_hours {
-        let frac = if budget > 0.0 {
-            p.spent_hours / budget
-        } else {
-            0.0
-        };
-        let display = format!("{:.1}/{:.0}h", p.spent_hours, budget);
+        let spent = p.budget_spent(activity, chrono::Local::now().date_naive());
+        let frac = if budget > 0.0 { spent / budget } else { 0.0 };
+        let display = format!("{:.1}/{:.0}h", spent, budget);
         lines.push(progress_bar_line("hours", frac, &display, w, frac >= 1.0));
     }
 

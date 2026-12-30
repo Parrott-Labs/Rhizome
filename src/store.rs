@@ -154,6 +154,7 @@ impl<'a> Store<'a> {
         projects: &[Project],
         activities: &[ActivityEntry],
     ) -> Stats {
+        let today = Local::now().date_naive();
         let total_clients = clients.len();
         let active_projects = projects
             .iter()
@@ -165,11 +166,10 @@ impl<'a> Store<'a> {
             .filter(|p| {
                 p.status == ProjectStatus::Blocked
                     || (p.status != ProjectStatus::Archived
-                        && p.spent_pct().is_some_and(|pct| pct > 0.85))
+                        && p.spent_pct(activities, today).is_some_and(|pct| pct > 0.85))
             })
             .count();
 
-        let today = Local::now().date_naive();
         let hours_this_week: f64 = activities
             .iter()
             .filter(|activity| {
