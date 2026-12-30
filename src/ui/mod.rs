@@ -576,8 +576,8 @@ fn render_cmdbar(frame: &mut Frame, app: &App, area: Rect) {
         Mode::ViewHours { .. } => Line::from(vec![
             Span::styled("j k", Style::default().fg(ACCENT).bg(BORDER)),
             Span::styled(" move  ", fg(SUBTLE)),
-            Span::styled("a", Style::default().fg(ACCENT).bg(BORDER)),
-            Span::styled(" add  ", fg(SUBTLE)),
+            Span::styled("n", Style::default().fg(ACCENT).bg(BORDER)),
+            Span::styled(" new  ", fg(SUBTLE)),
             Span::styled("e", Style::default().fg(ACCENT).bg(BORDER)),
             Span::styled(" edit  ", fg(SUBTLE)),
             Span::styled("d", Style::default().fg(ACCENT).bg(BORDER)),

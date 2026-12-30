@@ -587,7 +587,7 @@ fn render_hours_list(
     if items.is_empty() {
         frame.render_widget(
             Paragraph::new(Span::styled(
-                "no hours logged yet · press a to add",
+                "no hours logged yet · press n to add",
                 fg(MUTED),
             )),
             layout[2],
