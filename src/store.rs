@@ -160,12 +160,12 @@ impl<'a> Store<'a> {
             .filter(|p| matches!(p.status, ProjectStatus::Running | ProjectStatus::Active))
             .count();
         let total_projects = projects.len();
-        let attention_count = projects
+        let attention_projects = projects
             .iter()
             .filter(|p| {
-                p.status == ProjectStatus::Blocked || {
-                    p.spent_pct().map(|pct| pct > 0.85).unwrap_or(false)
-                }
+                p.status == ProjectStatus::Blocked
+                    || (p.status != ProjectStatus::Archived
+                        && p.spent_pct().is_some_and(|pct| pct > 0.85))
             })
             .count();
 
@@ -186,7 +186,7 @@ impl<'a> Store<'a> {
             total_clients,
             active_projects,
             total_projects,
-            attention_count,
+            attention_projects,
             hours_this_week,
             clients_this_quarter,
         }
@@ -253,4 +253,26 @@ fn load_toml_dir<T: serde::de::DeserializeOwned>(dir: &Path) -> io::Result<Vec<T
         }
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn project(status: &str, spent: f64) -> Project {
+        toml::from_str(&format!(
+            "id = 'p'\nclient_id = 'c'\nname = 'n'\nstatus = '{status}'\n\
+             budget_hours = 100.0\nspent_hours = {spent:?}\ncreated_at = ''\nupdated_at = ''"
+        ))
+        .unwrap()
+    }
+
+    #[test]
+    fn attention_projects_skips_archived() {
+        let count = |p| Store::compute_stats(&[], &[p], &[]).attention_projects;
+        assert_eq!(count(project("blocked", 0.0)), 1);
+        assert_eq!(count(project("active", 86.0)), 1);
+        assert_eq!(count(project("active", 85.0)), 0);
+        assert_eq!(count(project("archived", 120.0)), 0);
+    }
 }
