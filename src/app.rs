@@ -289,9 +289,7 @@ impl App {
         let store = Store::new(&storage);
 
         let clients = store.load_clients()?;
-        let mut projects = store.load_projects(&clients)?;
-        // Sort projects by updated_at desc for dashboard recent list
-        projects.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+        let projects = store.load_projects(&clients)?;
         let activity = store.load_activity()?;
         let contacts = store.load_contacts()?;
         let cards = store.load_cards()?;
@@ -867,9 +865,18 @@ impl App {
             .join("\n");
         crate::storage::atomic_write(&broken.path, fixed.as_bytes())?;
         let store = Store::new(&self.storage);
-        self.projects = store.load_projects(&self.clients)?;
         self.broken_projects = store.load_broken_projects()?;
+        self.reload_projects()?;
         self.stats = Store::compute_stats(&self.clients, &self.projects, &self.activity);
+        Ok(())
+    }
+
+    /// Reload projects from disk, keeping the same projects selected when the order changes.
+    fn reload_projects(&mut self) -> std::io::Result<()> {
+        let projects = Store::new(&self.storage).load_projects(&self.clients)?;
+        keep_selection(&mut self.project_list, &self.projects, &projects);
+        keep_selection(&mut self.dashboard_list, &self.projects, &projects);
+        self.projects = projects;
         Ok(())
     }
 
@@ -877,7 +884,7 @@ impl App {
         let store = Store::new(&self.storage);
         store.delete_project(id)?;
         // Reload projects and recompute stats
-        self.projects = store.load_projects(&self.clients)?;
+        self.reload_projects()?;
         self.stats = Store::compute_stats(&self.clients, &self.projects, &self.activity);
         // Clamp selection so it doesn't point past the end
         let new_len = self.projects.len();
@@ -903,7 +910,7 @@ impl App {
         store.delete_client(id)?;
         // Reload everything
         self.clients = store.load_clients()?;
-        self.projects = store.load_projects(&self.clients)?;
+        self.reload_projects()?;
         self.stats = Store::compute_stats(&self.clients, &self.projects, &self.activity);
         // Clamp list selections
         let cn = self.clients.len();
@@ -1070,8 +1077,8 @@ impl App {
         };
         store.save_activity(&entry)?;
 
-        self.projects = store.load_projects(&self.clients)?;
         self.activity = store.load_activity()?;
+        self.reload_projects()?;
         self.stats = Store::compute_stats(&self.clients, &self.projects, &self.activity);
         Ok(())
     }
@@ -1157,7 +1164,7 @@ impl App {
             store.delete_activity(activity_id)?;
         }
         self.activity = store.load_activity()?;
-        self.projects = store.load_projects(&self.clients)?;
+        self.reload_projects()?;
         self.stats = Store::compute_stats(&self.clients, &self.projects, &self.activity);
         Ok(())
     }
@@ -1204,7 +1211,7 @@ impl App {
             }
         }
         self.activity = store.load_activity()?;
-        self.projects = store.load_projects(&self.clients)?;
+        self.reload_projects()?;
         self.stats = Store::compute_stats(&self.clients, &self.projects, &self.activity);
         Ok(())
     }
@@ -1281,7 +1288,7 @@ impl App {
         store.save_project(&project)?;
 
         let saved_id = project.id.clone();
-        self.projects = store.load_projects(&self.clients)?;
+        self.reload_projects()?;
         self.stats = Store::compute_stats(&self.clients, &self.projects, &self.activity);
 
         if let Some(idx) = self.projects.iter().position(|p| p.id == saved_id) {
@@ -1289,6 +1296,15 @@ impl App {
             self.dashboard_list.select(Some(idx));
         }
         Ok(())
+    }
+}
+
+/// Point `list` at the same project in `new` as it had selected in `old`.
+/// If that project is gone, the row number stays as it was.
+fn keep_selection(list: &mut ListState, old: &[Project], new: &[Project]) {
+    let selected = list.selected().and_then(|i| old.get(i));
+    if let Some(i) = selected.and_then(|p| new.iter().position(|n| n.id == p.id)) {
+        list.select(Some(i));
     }
 }
 
@@ -1620,5 +1636,34 @@ impl NewCardForm {
     }
     pub fn prev_field(&mut self) {
         self.focused = self.focused.checked_sub(1).unwrap_or(self.fields.len() - 1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn projects(ids: &[&str]) -> Vec<Project> {
+        ids.iter()
+            .map(|id| {
+                toml::from_str(&format!(
+                    "id = '{id}'\nclient_id = 'c'\nname = 'n'\ncreated_at = ''\nupdated_at = ''"
+                ))
+                .unwrap()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn selection_follows_project() {
+        let old = projects(&["a", "b", "c"]);
+        let mut list = ListState::default();
+        list.select(Some(2));
+        keep_selection(&mut list, &old, &projects(&["c", "a", "b"]));
+        assert_eq!(list.selected(), Some(0)); // still "c"
+
+        list.select(Some(1));
+        keep_selection(&mut list, &old, &projects(&["a", "c"])); // "b" deleted
+        assert_eq!(list.selected(), Some(1));
     }
 }

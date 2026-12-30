@@ -50,7 +50,12 @@ impl<'a> Store<'a> {
                 .find(|c| c.id == p.client_id)
                 .map(|c| c.name.clone());
         }
-        projects.sort_by(|a, b| a.name.cmp(&b.name));
+        // Most recently updated first; name breaks ties
+        projects.sort_by(|a, b| {
+            b.updated_at
+                .cmp(&a.updated_at)
+                .then_with(|| a.name.cmp(&b.name))
+        });
         Ok(projects)
     }
 
