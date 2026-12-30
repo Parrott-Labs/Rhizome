@@ -356,7 +356,7 @@ pub struct Stats {
     pub total_clients: usize,
     pub active_projects: usize,
     pub total_projects: usize,
-    pub attention_count: usize,
+    pub attention_projects: usize,
     pub hours_this_week: f64,
     pub clients_this_quarter: usize,
 }

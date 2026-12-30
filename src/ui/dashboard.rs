@@ -102,7 +102,8 @@ fn render_stats(frame: &mut Frame, app: &App, area: Rect) {
     } else {
         String::new()
     };
-    let attn_delta = if s.attention_count > 0 {
+    let attention = s.attention_projects + app.stale_clients().len();
+    let attn_delta = if attention > 0 {
         "need follow-up".into()
     } else {
         String::new()
@@ -143,10 +144,10 @@ fn render_stats(frame: &mut Frame, app: &App, area: Rect) {
         frame,
         cells[3],
         "ATTENTION",
-        &s.attention_count.to_string(),
+        &attention.to_string(),
         &attn_delta,
         AMBER,
-        s.attention_count > 0,
+        attention > 0,
     );
 }
 
