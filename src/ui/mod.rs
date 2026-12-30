@@ -132,11 +132,6 @@ fn render_crumbs(frame: &mut Frame, app: &App, area: Rect) {
         View::Kanban => "kanban",
     };
 
-    let cols = Layout::default()
-        .direction(Direction::Horizontal)
-        .constraints([Constraint::Fill(1), Constraint::Length(40)])
-        .split(area);
-
     // Breadcrumb
     frame.render_widget(
         Paragraph::new(Line::from(vec![
@@ -150,21 +145,8 @@ fn render_crumbs(frame: &mut Frame, app: &App, area: Rect) {
                 fg(GREEN),
             ),
         ])),
-        cols[0],
+        area,
     );
-
-    // Key hints
-    let hints = Line::from(vec![
-        Span::styled("j k", Style::default().fg(ACCENT).bg(BORDER)),
-        Span::styled(" move  ", fg(SUBTLE)),
-        Span::styled("/", Style::default().fg(ACCENT).bg(BORDER)),
-        Span::styled(" search  ", fg(SUBTLE)),
-        Span::styled(":", Style::default().fg(ACCENT).bg(BORDER)),
-        Span::styled(" cmd  ", fg(SUBTLE)),
-        Span::styled("q", Style::default().fg(ACCENT).bg(BORDER)),
-        Span::styled(" quit", fg(SUBTLE)),
-    ]);
-    frame.render_widget(Paragraph::new(hints), cols[1]);
 }
 
 // ── Content ───────────────────────────────────────────────────────────────────
@@ -191,36 +173,30 @@ fn render_content(frame: &mut Frame, app: &App, area: Rect) {
 /// Build a key-hint row for Normal mode based on the current view and focus.
 fn normal_hints(app: &App) -> Line<'static> {
     // Each entry: (key label, action label)
+    // Global keys come first so narrow terminals clip the view-specific ones instead.
+    let global = [
+        ("j k", "move"),
+        ("/", "search"),
+        (":", "cmd"),
+        ("q", "quit"),
+    ];
     let hints: &[(&str, &str)] = match (app.active_view, app.focus) {
         (View::Dashboard, _) => &[
-            ("j k", "move"),
             ("1 2 3", "nav"),
             ("t", "timer"),
             ("g g", "top"),
             ("G", "bottom"),
-            ("/", "search"),
-            (":", "cmd"),
-            ("q", "quit"),
         ],
         (View::Clients, Focus::Left) => &[
-            ("j k", "move"),
             ("n", "new"),
             ("e", "edit"),
             ("c", "contact"),
             ("d", "delete"),
             ("g g", "top"),
             ("G", "bottom"),
-            ("q", "quit"),
         ],
-        (View::Clients, Focus::Right) => &[
-            ("n", "new"),
-            ("e", "edit"),
-            ("d", "delete"),
-            ("/", "search"),
-            ("q", "quit"),
-        ],
+        (View::Clients, Focus::Right) => &[("n", "new"), ("e", "edit"), ("d", "delete")],
         (View::Projects, Focus::Left) => &[
-            ("j k", "move"),
             ("n", "new"),
             ("e", "edit"),
             ("l", "log"),
@@ -228,24 +204,20 @@ fn normal_hints(app: &App) -> Line<'static> {
             ("d", "delete"),
             ("g g", "top"),
             ("G", "bottom"),
-            ("/", "search"),
-            ("q", "quit"),
         ],
-        (View::Projects, Focus::Right) => &[("/", "search"), ("q", "quit")],
+        (View::Projects, Focus::Right) => &[],
         (View::Kanban, _) => &[
             ("h l", "lane"),
-            ("j k", "move"),
             ("H L", "shift card"),
             ("v", "view"),
             ("n", "new"),
             ("e", "edit"),
             ("d", "delete"),
-            ("q", "quit"),
         ],
     };
 
     let mut spans: Vec<Span<'static>> = Vec::new();
-    for (i, (key, label)) in hints.iter().enumerate() {
+    for (i, (key, label)) in global.iter().chain(hints).enumerate() {
         if i > 0 {
             spans.push(Span::styled("  ", fg(SUBTLE)));
         }
@@ -537,11 +509,7 @@ fn render_repair_popup(frame: &mut Frame, app: &App, area: Rect) {
 fn render_cmdbar(frame: &mut Frame, app: &App, area: Rect) {
     let cols = Layout::default()
         .direction(Direction::Horizontal)
-        .constraints([
-            Constraint::Length(16),
-            Constraint::Fill(1),
-            Constraint::Length(32),
-        ])
+        .constraints([Constraint::Length(16), Constraint::Fill(1)])
         .split(area);
 
     // Mode indicator
@@ -608,8 +576,8 @@ fn render_cmdbar(frame: &mut Frame, app: &App, area: Rect) {
         Mode::ViewHours { .. } => Line::from(vec![
             Span::styled("j k", Style::default().fg(ACCENT).bg(BORDER)),
             Span::styled(" move  ", fg(SUBTLE)),
-            Span::styled("a", Style::default().fg(ACCENT).bg(BORDER)),
-            Span::styled(" add  ", fg(SUBTLE)),
+            Span::styled("n", Style::default().fg(ACCENT).bg(BORDER)),
+            Span::styled(" new  ", fg(SUBTLE)),
             Span::styled("e", Style::default().fg(ACCENT).bg(BORDER)),
             Span::styled(" edit  ", fg(SUBTLE)),
             Span::styled("d", Style::default().fg(ACCENT).bg(BORDER)),

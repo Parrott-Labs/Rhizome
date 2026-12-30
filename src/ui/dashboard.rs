@@ -102,7 +102,8 @@ fn render_stats(frame: &mut Frame, app: &App, area: Rect) {
     } else {
         String::new()
     };
-    let attn_delta = if s.attention_count > 0 {
+    let attention = s.attention_projects + app.stale_clients().len();
+    let attn_delta = if attention > 0 {
         "need follow-up".into()
     } else {
         String::new()
@@ -143,10 +144,10 @@ fn render_stats(frame: &mut Frame, app: &App, area: Rect) {
         frame,
         cells[3],
         "ATTENTION",
-        &s.attention_count.to_string(),
+        &attention.to_string(),
         &attn_delta,
         AMBER,
-        s.attention_count > 0,
+        attention > 0,
     );
 }
 
@@ -193,7 +194,7 @@ fn render_left(frame: &mut Frame, app: &App, area: Rect) {
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Length(1), // section header
-            Constraint::Length(5), // project list (5 items)
+            Constraint::Length(5), // project list (5 visible rows)
             Constraint::Length(1), // spacer
             Constraint::Length(1), // week hours header
             Constraint::Length(5), // week bars
@@ -208,12 +209,11 @@ fn render_left(frame: &mut Frame, app: &App, area: Rect) {
         rows[0],
     );
 
-    // Project list (5 most-recent)
+    // Project list (most recent first, scrolls with the selection)
     let selected = app.dashboard_list.selected().unwrap_or(0);
     let items: Vec<ListItem> = app
         .projects
         .iter()
-        .take(5)
         .enumerate()
         .map(|(i, p)| project_list_item(i, p, i == selected))
         .collect();

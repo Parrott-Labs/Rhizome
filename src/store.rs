@@ -50,7 +50,12 @@ impl<'a> Store<'a> {
                 .find(|c| c.id == p.client_id)
                 .map(|c| c.name.clone());
         }
-        projects.sort_by(|a, b| a.name.cmp(&b.name));
+        // Most recently updated first; name breaks ties
+        projects.sort_by(|a, b| {
+            b.updated_at
+                .cmp(&a.updated_at)
+                .then_with(|| a.name.cmp(&b.name))
+        });
         Ok(projects)
     }
 
@@ -154,22 +159,22 @@ impl<'a> Store<'a> {
         projects: &[Project],
         activities: &[ActivityEntry],
     ) -> Stats {
+        let today = Local::now().date_naive();
         let total_clients = clients.len();
         let active_projects = projects
             .iter()
             .filter(|p| matches!(p.status, ProjectStatus::Running | ProjectStatus::Active))
             .count();
         let total_projects = projects.len();
-        let attention_count = projects
+        let attention_projects = projects
             .iter()
             .filter(|p| {
-                p.status == ProjectStatus::Blocked || {
-                    p.spent_pct().map(|pct| pct > 0.85).unwrap_or(false)
-                }
+                p.status == ProjectStatus::Blocked
+                    || (p.status != ProjectStatus::Archived
+                        && p.spent_pct(activities, today).is_some_and(|pct| pct > 0.85))
             })
             .count();
 
-        let today = Local::now().date_naive();
         let hours_this_week: f64 = activities
             .iter()
             .filter(|activity| {
@@ -186,7 +191,7 @@ impl<'a> Store<'a> {
             total_clients,
             active_projects,
             total_projects,
-            attention_count,
+            attention_projects,
             hours_this_week,
             clients_this_quarter,
         }
@@ -225,8 +230,6 @@ impl<'a> Store<'a> {
                         let n = get("name");
                         if n.is_empty() { "unknown".into() } else { n }
                     },
-                    id: get("id"),
-                    client_id: get("client_id"),
                     bad_status: get("status"),
                     raw_toml: text,
                 });
@@ -255,4 +258,26 @@ fn load_toml_dir<T: serde::de::DeserializeOwned>(dir: &Path) -> io::Result<Vec<T
         }
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn project(status: &str, spent: f64) -> Project {
+        toml::from_str(&format!(
+            "id = 'p'\nclient_id = 'c'\nname = 'n'\nstatus = '{status}'\n\
+             budget_hours = 100.0\nspent_hours = {spent:?}\ncreated_at = ''\nupdated_at = ''"
+        ))
+        .unwrap()
+    }
+
+    #[test]
+    fn attention_projects_skips_archived() {
+        let count = |p| Store::compute_stats(&[], &[p], &[]).attention_projects;
+        assert_eq!(count(project("blocked", 0.0)), 1);
+        assert_eq!(count(project("active", 86.0)), 1);
+        assert_eq!(count(project("active", 85.0)), 0);
+        assert_eq!(count(project("archived", 120.0)), 0);
+    }
 }

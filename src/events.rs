@@ -802,7 +802,7 @@ fn handle_view_hours(key: KeyEvent, app: &mut App, project_id: String) {
         }
         KeyCode::Char('j') | KeyCode::Down => app.nav_hours(1, count),
         KeyCode::Char('k') | KeyCode::Up => app.nav_hours(-1, count),
-        KeyCode::Char('a') => {
+        KeyCode::Char('n') => {
             app.mode = Mode::AddHours {
                 project_id,
                 input: String::new(),
